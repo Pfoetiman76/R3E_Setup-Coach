@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.0.2 (18.12.2026) — Pflichtboxenstop + Motor-Aus-Hinweis
+
+- NEU: Pflichtboxenstop-Schalter im Pitstop-Reiter ( persistent in der Config): erzwingt "mindestens 2 Reifen wechseln" in der Empfehlung, auch ohne Verschleiß-Anlass
+- NEU: Motor-Aus-Hinweis bei jedem Stopp mit Tanken/Reifenwechsel (als Grund im Reiter und als `announce`-Feld in der PitBoss-JSON für die Sprachausgabe bei der Boxeneinfahrt)
+- 3 neue Tests (Pflichtboxenstop, Motor-Hinweis, announce-Feld)
+
 ## 1.0.0.1 (18.12.2026) — Practice-Fix + PitBoss-Handoff
 
 - Training/Practice liefert keine Renndistanz mehr: Die Restzeit des Practice-Fensters wurde vorher mit dem Schätzwert zu absurden "Runden" hochgerechnet (live beobachtet: "ca. 713,7 Runden" am Bathurst); jetzt zeigt der Reiter nur die Messwerte und "Training — keine Renndistanz"
