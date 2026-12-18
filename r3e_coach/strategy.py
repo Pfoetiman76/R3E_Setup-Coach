@@ -5,7 +5,7 @@ Coach-Architektur gehoben:
 
 - Kein eigener Shared-Memory-Zugriff: die Engine verarbeitet
   TelemetryFrame-Objekte aus r3e_shared (GUI pollt selbst, Tests injizieren).
-- Verbrauch pro Runde wird aus den Fuel-Werten der Rundenanfänge EIGEN
+- Verbrauch pro Runde wird aus den Fuel-Werten der Rundenanfängen EIGEN
   gemessen; der Spiel-Schätzer fuel_per_lap ist nur Fallback.
   (18.12. live am Nürburgring verifiziert: Spiel-Schätzer meldete 3,19 L,
   tatsächlich verbraucht wurden 1,95 L pro Runde.)
@@ -14,6 +14,12 @@ Coach-Architektur gehoben:
   Grip-Wert je abgeschlossener Runde; verbraucht = 1 - bester Grip.
 
 Die Engine ist Qt-frei und vollständig offline testbar.
+
+1.0.0.1: Training/Practice liefert keine Renndistanz (früher wurde die
+Practice-Restzeit zu absurden "713 Runden" hochgerechnet). NEU:
+handoff_dict() als Schnittstelle für externe Anzeigen (z. B. PitBoss
+VR-Overlay): die GUI schreibt den Schnappschuss + Empfehlung als JSON
+neben die Config.
 """
 
 from dataclasses import dataclass, field
@@ -31,6 +37,10 @@ DEFAULT_CONFIG = {
 FUEL_DELTA_MIN = 0.05
 FUEL_DELTA_MAX = 20.0
 
+# Session-Typen aus r3e_shared (dort 0=Practice, 1=Qualify, 2=Race, 3=Warmup)
+SESSION_PRACTICE = 0
+SESSION_RACE = 2
+
 
 @dataclass
 class StrategyInput:
@@ -43,6 +53,7 @@ class StrategyInput:
     tire_wear: tuple             # (FL, FR, RL, RR) verbraucht, 0..1
     wet_track: bool = False
     tire_type_current: str = "dry"
+    session_type: int = SESSION_RACE   # 1.0.0.1: Practice ohne Distanz
 
 
 @dataclass
@@ -119,6 +130,13 @@ def compute_strategy(s, config=None):
     reasons = []
 
     # --- Restdistanz ---
+    # 1.0.0.1: Practice hat keine Renndistanz — die Restzeit des
+    # Practice-Fensters darf nicht zu "Runden" hochgerechnet werden
+    # (live beobachtet: "ca. 713,7 Runden" im Training am Bathurst).
+    if getattr(s, "session_type", SESSION_RACE) == SESSION_PRACTICE:
+        return StrategyResult(0.0, False, "-",
+                              ["Training — keine Renndistanz; "
+                               "Empfehlung gilt nur im Rennen."])
     if s.laps_total and s.laps_total > s.laps_completed:
         laps_left = s.laps_total - s.laps_completed
         dist_label = f"{laps_left:.0f} Restrunden"
@@ -209,11 +227,16 @@ class LiveStrategy:
             session_minutes_left=float(
                 getattr(frame, "session_minutes_left", 0.0) or 0.0),
             tire_wear=self.grip_tracker.wear(),
+            # Achtung: 0 = Practice ist gueltig, kein "or"-Fallback!
+            session_type=(int(getattr(frame, "session_type", SESSION_RACE))
+                          if getattr(frame, "session_type", None) is not None
+                          else SESSION_RACE),
         )
         result = compute_strategy(si, self.config)
         snap = {
             "lap": int(lap_no),
             "laps_total": si.laps_total,
+            "session_type": si.session_type,
             "fuel_left": si.fuel_left,
             "fuel_capacity": si.fuel_capacity,
             "per_lap_measured": measured,
@@ -224,6 +247,30 @@ class LiveStrategy:
             "speed_kmh": getattr(frame, "speed_kmh", None),
         }
         return snap, result
+
+
+def handoff_dict(snap, result):
+    """1.0.0.1: Kompakter Dict-Export für externe Anzeigen (PitBoss
+    VR-Overlay). Die GUI ergänzt "ts" (Unix-Zeit) und schreibt das
+    als JSON neben die Config; PitBoss pollt die Datei und rendert
+    Empfehlung + Gründe auf seiner VR-Tafel."""
+    return {
+        "lap": snap.get("lap"),
+        "laps_total": snap.get("laps_total"),
+        "session_type": snap.get("session_type"),
+        "fuel_left": round(snap.get("fuel_left") or 0.0, 2),
+        "fuel_capacity": round(snap.get("fuel_capacity") or 0.0, 1),
+        "per_lap_measured": round(snap.get("per_lap_measured") or 0.0, 3),
+        "per_lap_used": round(snap.get("per_lap_used") or 0.0, 3),
+        "per_lap_game": round(snap.get("per_lap_game") or 0.0, 3),
+        "laps_measured": snap.get("laps_measured"),
+        "wear": [round(w, 3) for w in (snap.get("wear") or (0.0, 0.0, 0.0, 0.0))],
+        "speed_kmh": snap.get("speed_kmh"),
+        "refuel_liters": result.refuel_liters,
+        "change_tires": result.change_tires,
+        "tire_recommendation": result.tire_recommendation,
+        "reasons": list(result.reasons),
+    }
 
 
 def simulate():

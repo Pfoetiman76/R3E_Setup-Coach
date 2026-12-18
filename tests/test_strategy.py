@@ -9,7 +9,7 @@ from types import SimpleNamespace
 
 from r3e_coach.strategy import (FuelPerLapTracker, GripWearTracker,
                                 LiveStrategy, StrategyInput,
-                                compute_strategy, simulate)
+                                compute_strategy, handoff_dict, simulate)
 
 
 # ---------- compute_strategy ----------
@@ -188,3 +188,43 @@ def test_simulate_smoke():
     res = simulate()
     assert res.refuel_liters > 0
     assert res.reasons
+
+
+# ---------- 1.0.0.1: Practice ohne Distanz + PitBoss-Handoff ----------
+
+def test_practice_has_no_race_distance():
+    si = StrategyInput(fuel_left=30.0, fuel_capacity=60.0, fuel_per_lap=2.0,
+                       laps_completed=5, laps_total=0,
+                       session_minutes_left=45.0,
+                       tire_wear=(0.0, 0.0, 0.0, 0.0),
+                       session_type=0)
+    res = compute_strategy(si)
+    assert res.refuel_liters == 0.0
+    assert not res.change_tires
+    assert any("Training" in r for r in res.reasons)
+
+
+def test_live_strategy_practice_frame():
+    live = LiveStrategy()
+    frame = SimpleNamespace(
+        running=True, lap_no=1, fuel_left=48.0, fuel_capacity=115.0,
+        fuel_per_lap=3.19, tire_grip=(0.99,) * 4, laps_total=0,
+        session_minutes_left=45.0, speed_kmh=120.0, session_type=0)
+    snap, res = live.update(frame)
+    assert res.refuel_liters == 0.0
+    assert any("Training" in r for r in res.reasons)
+    assert snap["session_type"] == 0
+
+
+def test_handoff_dict_fields():
+    live = LiveStrategy()
+    live.update(_frame(0, 50.0, (0.99,) * 4))
+    snap, res = live.update(_frame(1, 48.0, (0.99,) * 4))
+    hand = handoff_dict(snap, res)
+    for key in ("lap", "laps_total", "session_type", "fuel_left",
+                "fuel_capacity", "per_lap_used", "wear", "refuel_liters",
+                "change_tires", "tire_recommendation", "reasons"):
+        assert key in hand
+    assert hand["session_type"] == 2
+    assert len(hand["wear"]) == 4
+    assert isinstance(hand["reasons"], list)
