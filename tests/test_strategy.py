@@ -228,3 +228,35 @@ def test_handoff_dict_fields():
     assert hand["session_type"] == 2
     assert len(hand["wear"]) == 4
     assert isinstance(hand["reasons"], list)
+
+
+# ---------- 1.0.0.2: Pflichtboxenstop + Motor-Aus-Hinweis ----------
+
+def test_mandatory_pitstop_forces_tire_change():
+    si = StrategyInput(fuel_left=50.0, fuel_capacity=60.0, fuel_per_lap=2.0,
+                      laps_completed=4, laps_total=10,
+                      session_minutes_left=0.0,
+                      tire_wear=(0.05, 0.05, 0.05, 0.05))
+    res = compute_strategy(si, {"mandatory_pitstop": True})
+    assert res.change_tires
+    assert "mindestens 2" in res.tire_recommendation
+    assert any("Pflichtboxenstop" in r for r in res.reasons)
+
+
+def test_engine_off_hint_on_stop():
+    si = StrategyInput(fuel_left=10.0, fuel_capacity=60.0, fuel_per_lap=2.0,
+                      laps_completed=4, laps_total=10,
+                      session_minutes_left=0.0,
+                      tire_wear=(0.05, 0.05, 0.05, 0.05))
+    res = compute_strategy(si)
+    assert res.refuel_liters > 0
+    assert any("Motor beim Stopp ausschalten" in r for r in res.reasons)
+
+
+def test_handoff_announce_field():
+    live = LiveStrategy()
+    live.update(_frame(0, 30.0, (0.99,) * 4))
+    snap, res = live.update(_frame(1, 8.0, (0.99,) * 4))
+    hand = handoff_dict(snap, res)
+    assert hand["refuel_liters"] > 0
+    assert hand["announce"] == ["Motor ausschalten"]

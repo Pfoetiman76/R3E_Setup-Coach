@@ -51,6 +51,7 @@ LABELS = {
         "pit_refuel": "{liters:.1f} L nachtanken",
         "pit_tire_change": "Reifen wechseln",
         "pit_tire_keep": "Reifen bleiben (schnellster Stop)",
+        "pit_mandatory": "Pflichtboxenstop (mindestens 2 Reifen)",
         "record": "Telemetrie aufzeichnen",
         "start": "Aufzeichnung starten",
         "stop": "Aufzeichnung stoppen",
@@ -122,6 +123,7 @@ LABELS = {
         "pit_refuel": "refuel {liters:.1f} L",
         "pit_tire_change": "change tires",
         "pit_tire_keep": "keep tires (fastest stop)",
+        "pit_mandatory": "Mandatory stop (at least 2 tires)",
         "record": "Record telemetry",
         "start": "Start recording",
         "stop": "Stop recording",
@@ -258,7 +260,10 @@ class CoachGui(QMainWindow):
         QTimer.singleShot(0, self._auto_start_recording)
         QTimer.singleShot(0, self._check_update)
         # 1.0.0 (Schritt B): Pitstop-Strategie mit eigenem 1-Hz-Poll
-        self.str_engine = LiveStrategy(dict(STRATEGY_DEFAULTS))
+        str_cfg = dict(STRATEGY_DEFAULTS)
+        str_cfg["mandatory_pitstop"] = bool(self.config.get("pit_mandatory",
+                                                            False))
+        self.str_engine = LiveStrategy(str_cfg)
         self.str_memory = None
         self.str_poll = QTimer(self)
         self.str_poll.setInterval(1000)
@@ -398,6 +403,11 @@ class CoachGui(QMainWindow):
         self.pit_reasons = QPlainTextEdit()
         self.pit_reasons.setReadOnly(True)
         grid.addWidget(self.pit_reasons, 5, 0, 1, 2)
+        self.pit_mandatory_check = QCheckBox(self.t["pit_mandatory"])
+        self.pit_mandatory_check.setChecked(
+            bool(self.config.get("pit_mandatory", False)))
+        self.pit_mandatory_check.toggled.connect(self._toggle_pit_mandatory)
+        grid.addWidget(self.pit_mandatory_check, 6, 0, 1, 2)
         page = QWidget()
         lay = QVBoxLayout(page)
         lay.addWidget(box)
@@ -464,6 +474,22 @@ class CoachGui(QMainWindow):
             with open(cfg_path.with_name("r3e-coach-pitstop.json"), "w",
                       encoding="utf-8") as fh:
                 _json.dump(hand, fh, ensure_ascii=False)
+        except Exception:
+            pass
+
+    def _toggle_pit_mandatory(self, checked):
+        """1.0.0.2: Pflichtboxenstop-Schalter live und in der Config."""
+        try:
+            self.str_engine.config["mandatory_pitstop"] = bool(checked)
+        except Exception:
+            pass
+        try:
+            path = self._config_path or default_config_path()
+            data = load_gui_config(path)[0]
+            from .bridge_config import save_config
+            data["pit_mandatory"] = bool(checked)
+            save_config(path, data)
+            self._config_path = path
         except Exception:
             pass
     # ---------- Aufzeichnung ----------

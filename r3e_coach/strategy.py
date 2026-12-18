@@ -31,6 +31,8 @@ DEFAULT_CONFIG = {
     "tire_wear_spread": 0.15,      # Spreizung der Ecken -> Management
     "avg_lap_min": 2.0,            # Schätzwert für Zeitrennen
     "prefer_measured_fuel": True,  # Eigenmessung vor Spiel-Schätzer
+    "mandatory_pitstop": False,   # 1.0.0.2: Rennen mit Pflichtboxenstop
+    "mandatory_min_tires": 2,     # mindestens 2 Reifen wechseln
 }
 
 # plausible Verbräuche je Runde (L); Refuel (delta <= 0) fällt heraus
@@ -187,6 +189,23 @@ def compute_strategy(s, config=None):
         reasons.append("Nasse Strecke: Wechsel auf Regenreifen empfohlen")
         tire_rec = "Regenreifen"
 
+    # 1.0.0.2: Pflichtboxenstop — mindestens 2 Reifen MUESSEN gewechselt
+    # werden, auch wenn der Verschleiß dafür noch keinen Anlass gibt.
+    if cfg.get("mandatory_pitstop") and cfg.get("mandatory_min_tires", 2) >= 1:
+        if not change:
+            change = True
+            reasons.append(f"Pflichtboxenstop: mindestens "
+                           f"{cfg['mandatory_min_tires']} Reifen wechseln")
+        if not any("Pflichtboxenstop" in r for r in reasons):
+            reasons.append(f"Pflichtboxenstop: mindestens "
+                           f"{cfg['mandatory_min_tires']} Reifen wechseln")
+        tire_rec = f"mindestens {cfg['mandatory_min_tires']} Reifen wechseln"
+
+    # 1.0.0.2: Motor-Aus-Hinweis — beim Stopp mit Tanken/Reifenwechsel
+    # muss der Motor aus sein (TTS/Overlay liest "announce" vor).
+    if refuel > 0 or change:
+        reasons.append("Hinweis: Motor beim Stopp ausschalten")
+
     return StrategyResult(round(refuel, 1), change, tire_rec, reasons)
 
 
@@ -270,6 +289,10 @@ def handoff_dict(snap, result):
         "change_tires": result.change_tires,
         "tire_recommendation": result.tire_recommendation,
         "reasons": list(result.reasons),
+        # 1.0.0.2: Sprach-Hinweise für PitBoss (TTS bei Boxeneinfahrt)
+        "announce": (["Motor ausschalten"]
+                     if (result.refuel_liters > 0 or result.change_tires)
+                     else []),
     }
 
 
