@@ -26,6 +26,9 @@ from .store import (add_analysis, default_store_path, ensure_entry, entry_key,
                     get_entry, list_keys, load, save, upsert_values)
 from .theme import apply_theme
 from .updater import _start_swap, check_for_update, prepare_update
+from .r3e_shared import R3EMemory
+from .strategy import DEFAULT_CONFIG as STRATEGY_DEFAULTS
+from .strategy import LiveStrategy
 
 LABELS = {
     "de": {
@@ -33,6 +36,21 @@ LABELS = {
         "tab_record": "1) Aufzeichnen (RaceRoom)",
         "tab_analyze": "2) Telemetrie analysieren",
         "tab_setups": "3) Setups",
+        "tab_pitstop": "4) Pitstop",
+        "pit_group": "Boxenstopp-Strategie (live)",
+        "pit_waiting": "Warte auf RaceRoom — Spiel bitte starten.",
+        "pit_notrack": "Nicht auf der Strecke — Empfehlung erscheint auf der Fahrt.",
+        "pit_lap": "Runde {lap} / {total}",
+        "pit_fuel": "Tank:",
+        "pit_cons": "Verbrauch:",
+        "pit_wear": "Verschleiß:",
+        "pit_rec": "Empfehlung:",
+        "pit_measured": "Eigenmessung",
+        "pit_game": "Spiel-Schätzer",
+        "pit_nocons": "wird nach 2 Runden gemessen",
+        "pit_refuel": "{liters:.1f} L nachtanken",
+        "pit_tire_change": "Reifen wechseln",
+        "pit_tire_keep": "Reifen bleiben (schnellster Stop)",
         "record": "Telemetrie aufzeichnen",
         "start": "Aufzeichnung starten",
         "stop": "Aufzeichnung stoppen",
@@ -89,6 +107,21 @@ LABELS = {
         "tab_record": "1) Record (RaceRoom)",
         "tab_analyze": "2) Analyze telemetry",
         "tab_setups": "3) Setups",
+        "tab_pitstop": "4) Pit stop",
+        "pit_group": "Pit stop strategy (live)",
+        "pit_waiting": "Waiting for RaceRoom — please start the game.",
+        "pit_notrack": "Not on track — recommendation appears while driving.",
+        "pit_lap": "Lap {lap} / {total}",
+        "pit_fuel": "Fuel:",
+        "pit_cons": "Consumption:",
+        "pit_wear": "Tire wear:",
+        "pit_rec": "Recommendation:",
+        "pit_measured": "measured",
+        "pit_game": "game estimate",
+        "pit_nocons": "measuring — available after 2 laps",
+        "pit_refuel": "refuel {liters:.1f} L",
+        "pit_tire_change": "change tires",
+        "pit_tire_keep": "keep tires (fastest stop)",
         "record": "Record telemetry",
         "start": "Start recording",
         "stop": "Stop recording",
@@ -209,6 +242,7 @@ class CoachGui(QMainWindow):
         tabs.addTab(self._build_record_tab(), self.t["tab_record"])
         tabs.addTab(self._build_analyze_tab(), self.t["tab_analyze"])
         tabs.addTab(self._build_setups_tab(), self.t["tab_setups"])
+        tabs.addTab(self._build_pitstop_tab(), self.t["tab_pitstop"])
         self.setCentralWidget(tabs)
 
         self.status_label = QLabel(self.t["ready"])
@@ -223,6 +257,13 @@ class CoachGui(QMainWindow):
         self.rec_poll.timeout.connect(self._poll_recorder)
         QTimer.singleShot(0, self._auto_start_recording)
         QTimer.singleShot(0, self._check_update)
+        # 1.0.0 (Schritt B): Pitstop-Strategie mit eigenem 1-Hz-Poll
+        self.str_engine = LiveStrategy(dict(STRATEGY_DEFAULTS))
+        self.str_memory = None
+        self.str_poll = QTimer(self)
+        self.str_poll.setInterval(1000)
+        self.str_poll.timeout.connect(self._poll_strategy)
+        self.str_poll.start()
 
     # ---------- Oberfläche ----------
 
@@ -332,6 +373,78 @@ class CoachGui(QMainWindow):
         lay.addWidget(self.detail_view, 1)
         return page
 
+    # ---------- Pitstop-Strategie (1.0.0, Schritt B) ----------
+
+    def _build_pitstop_tab(self):
+        box = QGroupBox(self.t["pit_group"])
+        grid = QGridLayout(box)
+        self.pit_state_label = QLabel(self.t["pit_waiting"])
+        self.pit_state_label.setWordWrap(True)
+        grid.addWidget(self.pit_state_label, 0, 0, 1, 2)
+        grid.addWidget(QLabel(self.t["pit_fuel"]), 1, 0)
+        self.pit_fuel_label = QLabel("-")
+        grid.addWidget(self.pit_fuel_label, 1, 1)
+        grid.addWidget(QLabel(self.t["pit_cons"]), 2, 0)
+        self.pit_cons_label = QLabel("-")
+        grid.addWidget(self.pit_cons_label, 2, 1)
+        grid.addWidget(QLabel(self.t["pit_wear"]), 3, 0)
+        self.pit_wear_label = QLabel("-")
+        grid.addWidget(self.pit_wear_label, 3, 1)
+        grid.addWidget(QLabel(self.t["pit_rec"]), 4, 0)
+        self.pit_rec_label = QLabel("-")
+        self.pit_rec_label.setWordWrap(True)
+        self.pit_rec_label.setTextInteractionFlags(Qt.TextSelectableByMouse)
+        grid.addWidget(self.pit_rec_label, 4, 1)
+        self.pit_reasons = QPlainTextEdit()
+        self.pit_reasons.setReadOnly(True)
+        grid.addWidget(self.pit_reasons, 5, 0, 1, 2)
+        page = QWidget()
+        lay = QVBoxLayout(page)
+        lay.addWidget(box)
+        lay.addStretch(1)
+        return page
+
+    def _poll_strategy(self):
+        """1-Hz-Poll: eigener Shared-Memory-Leser + Strategie-Engine."""
+        try:
+            if self.str_memory is None:
+                self.str_memory = R3EMemory()
+            frame = self.str_memory.read_frame()
+        except Exception:
+            self.str_memory = None
+            return
+        if not frame.running:
+            self.pit_state_label.setText(self.t["pit_waiting"])
+            return
+        if frame.in_menus or frame.in_pitlane:
+            self.pit_state_label.setText(self.t["pit_notrack"])
+            return
+        out = self.str_engine.update(frame)
+        if out is None:
+            return
+        snap, res = out
+        total = snap["laps_total"] or 0
+        self.pit_state_label.setText(
+            self.t["pit_lap"].format(lap=snap["lap"], total=total))
+        self.pit_fuel_label.setText(
+            f"{snap['fuel_left']:.1f} / {snap['fuel_capacity']:.0f} L")
+        if snap["per_lap_used"] > 0:
+            src = (self.t["pit_measured"] if snap["per_lap_measured"] > 0
+                   else self.t["pit_game"])
+            self.pit_cons_label.setText(
+                f"{snap['per_lap_used']:.2f} L/Runde ({src})")
+        else:
+            self.pit_cons_label.setText(self.t["pit_nocons"])
+        w = snap["wear"]
+        self.pit_wear_label.setText(
+            f"FL {w[0] * 100:.0f}% | FR {w[1] * 100:.0f}% | "
+            f"RL {w[2] * 100:.0f}% | RR {w[3] * 100:.0f}%")
+        tires = (self.t["pit_tire_change"] if res.change_tires
+                 else self.t["pit_tire_keep"])
+        self.pit_rec_label.setText(
+            self.t["pit_refuel"].format(liters=res.refuel_liters)
+            + " | " + tires)
+        self.pit_reasons.setPlainText("\n".join(res.reasons))
     # ---------- Aufzeichnung ----------
 
     def browse_outdir(self):

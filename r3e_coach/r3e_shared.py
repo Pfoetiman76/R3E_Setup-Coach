@@ -386,7 +386,16 @@ class TelemetryFrame:
                  "completed_laps", "lap_time", "speed_kmh", "throttle", "brake",
                  "steer_deg", "g_lat", "g_long", "susp_travel", "tyre_temp",
                  "tyre_press", "brake_temp", "brake_bias_pct", "track", "layout",
-                 "vehicle", "version")
+                 "vehicle", "version",
+                 # 1.0.0 (Integration Telemetrie-Viewer/Pitstop, Schritt A):
+                 # zusaetzliche Kanaele fuer Streckenkarte, 3D-Replay und
+                 # Boxenstopp-Strategie.
+                 "pos_x", "pos_y", "pos_z", "pitch", "yaw", "roll",
+                 "lap_distance", "lap_no",
+                 "fuel_left", "fuel_capacity", "fuel_per_lap",
+                 "tire_grip", "tire_wear", "downforce_n",
+                 # 1.0.0 (Schritt B): Restdistanz fuer die Strategie.
+                 "laps_total", "session_minutes_left")
 
     def __init__(self, shared):
         self.running = (shared.version_major == R3E_VERSION_MAJOR
@@ -422,6 +431,42 @@ class TelemetryFrame:
         self.track = _text(shared.track_name)
         self.layout = _text(shared.layout_name) or self.track
         self.vehicle = _text(shared.vehicle_info.name)
+        # 1.0.0 (Schritt A): Koordinatensystem wie in r3e.h — X/Z bilden
+        # die horizontale Ebene (Streckenkarte), Y ist die Hoehe
+        # (am 17.12.2026 am Norisring gegen echte Daten verifiziert).
+        self.pos_x = shared.player.position.x
+        self.pos_y = shared.player.position.y
+        self.pos_z = shared.player.position.z
+        self.pitch = shared.car_orientation.pitch
+        self.yaw = shared.car_orientation.yaw
+        self.roll = shared.car_orientation.roll
+        self.lap_distance = (shared.lap_distance
+                             if shared.lap_distance >= 0 else None)
+        self.lap_no = shared.completed_laps
+        self.fuel_left = shared.fuel_left if shared.fuel_left >= 0 else None
+        self.fuel_capacity = (shared.fuel_capacity
+                              if shared.fuel_capacity >= 0 else None)
+        self.fuel_per_lap = (shared.fuel_per_lap
+                             if shared.fuel_per_lap >= 0 else None)
+        # tire_grip/tire_wear: R3E liefert hier REST-GRIP (1.0 = frischer
+        # Reifen); der verbrauchte Anteil ist 1.0 - Wert (verifiziert am
+        # 17.12.2026 gegen einen Live-Datensatz von Dijon).
+        self.tire_grip = tuple(
+            shared.tire_grip[i] if shared.tire_grip[i] >= 0 else None
+            for i in range(TIRE_INDEX_MAX))
+        self.tire_wear = tuple(
+            shared.tire_wear[i] if shared.tire_wear[i] >= 0 else None
+            for i in range(TIRE_INDEX_MAX))
+        self.downforce_n = (shared.player.current_downforce
+                            if shared.player.current_downforce >= 0 else None)
+        # 1.0.0 (Schritt B): Restdistanz. session_time_remaining ist in
+        # r3e.h in Sekunden angegeben; fuer die Strategie rechnen wir auf
+        # Minuten um.
+        self.laps_total = (shared.number_of_laps
+                           if shared.number_of_laps > 0 else 0)
+        self.session_minutes_left = (shared.session_time_remaining / 60.0
+                                     if shared.session_time_remaining > 0
+                                     else None)
 
 
 class R3EMemory:
@@ -547,4 +592,3 @@ class R3EMemory:
         if mutate:
             mutate(obj)
         return bytes(memoryview(obj).cast("B"))
-    

@@ -7,6 +7,12 @@ Pause und Boxenaufenthalt werden nicht mitgeschrieben (wie gewohnt).
 
 Der Rekorder ist Qt-frei und damit identisch in CLI und GUI einsetzbar;
 die GUI bettet ihn in einen Python-Thread ein und liest nur Statusfelder.
+
+1.0.0 (Integration Telemetrie-Viewer/Pitstop, Schritt A): Die Spaltenliste
+wird um Kanaele für Streckenkarte, 3D-Replay und Boxenstopp-Strategie
+erweitert (Position, Orientierung, lap_distance, Runde, Fuel, Reifen-Grip
+und -Verschleiss, Abtrieb). Alte Logs ohne diese Spalten bleiben lesbar;
+Verbraucher muessen fehlende Spalten als "nicht vorhanden" behandeln.
 """
 
 import os
@@ -32,6 +38,13 @@ COLUMNS = (
     "tyre_temp_fl", "tyre_temp_fr", "tyre_temp_rl", "tyre_temp_rr",
     "tyre_press_fl", "tyre_press_fr", "tyre_press_rl", "tyre_press_rr",
     "brake_temp_fl", "brake_temp_fr", "brake_temp_rl", "brake_temp_rr",
+    # 1.0.0 (Schritt A): Karte, 3D-Replay, Pitstop-Strategie.
+    "pos_x", "pos_y", "pos_z", "pitch", "yaw", "roll",
+    "lap_distance", "lap_no",
+    "fuel_left", "fuel_capacity", "fuel_per_lap",
+    "tire_grip_fl", "tire_grip_fr", "tire_grip_rl", "tire_grip_rr",
+    "tire_wear_fl", "tire_wear_fr", "tire_wear_rl", "tire_wear_rr",
+    "downforce_n",
 )
 UNITS = (
     "s", "s", "km/h", "0-1", "0-1", "deg", "g", "g",
@@ -39,6 +52,13 @@ UNITS = (
     "C", "C", "C", "C",
     "bar", "bar", "bar", "bar",
     "C", "C", "C", "C",
+    # 1.0.0 (Schritt A)
+    "m", "m", "m", "deg", "deg", "deg",
+    "m", "",
+    "L", "L", "L",
+    "0-1", "0-1", "0-1", "0-1",
+    "0-1", "0-1", "0-1", "0-1",
+    "N",
 )
 
 
@@ -77,6 +97,18 @@ def sample_from_frame(frame):
         frame.tyre_press[TIRE_RL], frame.tyre_press[TIRE_RR],
         frame.brake_temp[TIRE_FL], frame.brake_temp[TIRE_FR],
         frame.brake_temp[TIRE_RL], frame.brake_temp[TIRE_RR],
+        # 1.0.0 (Schritt A): Karte, 3D-Replay, Pitstop-Strategie.
+        # tire_wear/tire_grip: R3E liefert REST-GRIP (1.0 = frisch);
+        # siehe r3e_shared.TelemetryFrame.
+        frame.pos_x, frame.pos_y, frame.pos_z,
+        frame.pitch, frame.yaw, frame.roll,
+        frame.lap_distance, frame.lap_no,
+        frame.fuel_left, frame.fuel_capacity, frame.fuel_per_lap,
+        frame.tire_grip[TIRE_FL], frame.tire_grip[TIRE_FR],
+        frame.tire_grip[TIRE_RL], frame.tire_grip[TIRE_RR],
+        frame.tire_wear[TIRE_FL], frame.tire_wear[TIRE_FR],
+        frame.tire_wear[TIRE_RL], frame.tire_wear[TIRE_RR],
+        frame.downforce_n,
     ]
 
 
