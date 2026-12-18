@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.0.0.1 (18.12.2026) — Practice-Fix + PitBoss-Handoff
+
+- Training/Practice liefert keine Renndistanz mehr: Die Restzeit des Practice-Fensters wurde vorher mit dem Schätzwert zu absurden "Runden" hochgerechnet (live beobachtet: "ca. 713,7 Runden" am Bathurst); jetzt zeigt der Reiter nur die Messwerte und "Training — keine Renndistanz"
+- NEU: JSON-Handoff für PitBoss R3E (VR-Overlay): Der Coach schreibt die aktuelle Empfehlung (Tank, Verbrauch, Verschleiß, nachtanken, Reifen, Gründe, Zeitstempel) bei jedem Update in `r3e-coach-pitstop.json` neben die Config — Polling-Schnittstelle für die PitBoss-VR-Tafel
+- 3 neue Tests (Practice-Verhalten, Practice-LiveFrame, Handoff-Felder)
+
 ## 1.0.0.0 (18.12.2026) — Rekorder 44 Spalten + Pitstop-Strategie
 
 ### Schritt A: Rekorder 44 Spalten

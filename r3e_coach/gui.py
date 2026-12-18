@@ -28,7 +28,7 @@ from .theme import apply_theme
 from .updater import _start_swap, check_for_update, prepare_update
 from .r3e_shared import R3EMemory
 from .strategy import DEFAULT_CONFIG as STRATEGY_DEFAULTS
-from .strategy import LiveStrategy
+from .strategy import LiveStrategy, handoff_dict
 
 LABELS = {
     "de": {
@@ -423,6 +423,7 @@ class CoachGui(QMainWindow):
         if out is None:
             return
         snap, res = out
+        self._write_pitstop_handoff(snap, res)
         total = snap["laps_total"] or 0
         self.pit_state_label.setText(
             self.t["pit_lap"].format(lap=snap["lap"], total=total))
@@ -441,10 +442,30 @@ class CoachGui(QMainWindow):
             f"RL {w[2] * 100:.0f}% | RR {w[3] * 100:.0f}%")
         tires = (self.t["pit_tire_change"] if res.change_tires
                  else self.t["pit_tire_keep"])
-        self.pit_rec_label.setText(
-            self.t["pit_refuel"].format(liters=res.refuel_liters)
-            + " | " + tires)
+        if res.tire_recommendation == "-" and res.refuel_liters <= 0.0:
+            # 1.0.0.1: keine Renndistanz (Training) — nur Gründe zeigen
+            self.pit_rec_label.setText("—")
+        else:
+            self.pit_rec_label.setText(
+                self.t["pit_refuel"].format(liters=res.refuel_liters)
+                + " | " + tires)
         self.pit_reasons.setPlainText("\n".join(res.reasons))
+
+    def _write_pitstop_handoff(self, snap, res):
+        """1.0.0.1: Empfehlung als JSON neben die Config schreiben —
+        Polling-Schnittstelle für PitBoss (VR-Overlay). Fehler still:
+        die Live-Anzeige im Reiter darf davon nie abhängen."""
+        try:
+            import json as _json
+            import time as _time
+            cfg_path = Path(self._config_path or default_config_path())
+            hand = handoff_dict(snap, res)
+            hand["ts"] = round(_time.time(), 2)
+            with open(cfg_path.with_name("r3e-coach-pitstop.json"), "w",
+                      encoding="utf-8") as fh:
+                _json.dump(hand, fh, ensure_ascii=False)
+        except Exception:
+            pass
     # ---------- Aufzeichnung ----------
 
     def browse_outdir(self):
