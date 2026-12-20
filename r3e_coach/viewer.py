@@ -26,6 +26,8 @@ START_BAND_METERS = 50.0 # lap_distance am Rundenanfang (Reset an der Ziellinie)
 RESET_DROP_METERS = 100.0  # lap_distance-Rückgang, der einen Rundenwechsel markiert
 
 _CHANNEL_KEYS = ("time", "lap_time", "speed", "pos_x", "pos_z", "lap_distance", "lap_no")
+# Optionale Kanäle (3D-Replay ab 1.3.0); fehlen sie, wird mit 0 gearbeitet
+_REPLAY_KEYS = ("pos_y", "throttle", "brake", "steer", "g_lat")
 
 
 def _col(rows, n):
@@ -74,7 +76,7 @@ class ViewerData:
         meta, columns, units, rows = read_log(path)
         self.meta = meta
         self.path = path
-        idx = {name: columns.index(name) for name in _CHANNEL_KEYS
+        idx = {name: columns.index(name) for name in _CHANNEL_KEYS + _REPLAY_KEYS
                if name in columns}
         for name in ("time", "speed", "pos_x", "pos_z", "lap_distance"):
             if name not in idx:
@@ -89,6 +91,12 @@ class ViewerData:
         self.dist = _col(rows, idx["lap_distance"])
         self.lap_no = _col(rows, idx["lap_no"]) if "lap_no" in idx else [math.nan] * n
         self.lap_time_ch = _col(rows, idx["lap_time"]) if "lap_time" in idx else [math.nan] * n
+        # 1.3.0: Kanäle für den 3D-Replay (optional; Höhe pos_y)
+        self.y = _col(rows, idx["pos_y"]) if "pos_y" in idx else [0.0] * n
+        self.thr = _col(rows, idx["throttle"]) if "throttle" in idx else [0.0] * n
+        self.brk = _col(rows, idx["brake"]) if "brake" in idx else [0.0] * n
+        self.steer = _col(rows, idx["steer"]) if "steer" in idx else [0.0] * n
+        self.g_lat = _col(rows, idx["g_lat"]) if "g_lat" in idx else [0.0] * n
         self.units = {name: units[idx[name]] if idx[name] < len(units) else ""
                       for name in idx}
         self.n = n

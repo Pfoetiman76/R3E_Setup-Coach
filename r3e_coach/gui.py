@@ -3,8 +3,8 @@ import sys
 import threading
 from pathlib import Path
 
-from PySide6.QtCore import QObject, Qt, QTimer, Signal
-from PySide6.QtGui import QColor, QIcon, QPainter, QPen
+from PySide6.QtCore import QObject, QUrl, Qt, QTimer, Signal
+from PySide6.QtGui import QColor, QDesktopServices, QIcon, QPainter, QPen
 from PySide6.QtWidgets import (QApplication, QCheckBox, QComboBox,
                                QFileDialog, QGridLayout, QGroupBox,
                                QHBoxLayout, QLabel, QLineEdit, QMainWindow,
@@ -27,6 +27,7 @@ from .store import (add_analysis, default_store_path, ensure_entry, entry_key,
                     get_entry, list_keys, load, save, upsert_values)
 from .theme import apply_theme
 from .viewer import ViewerData
+from .replay3d import export_replay
 from .updater import _start_swap, check_for_update, prepare_update
 from .r3e_shared import R3EMemory
 from .strategy import DEFAULT_CONFIG as STRATEGY_DEFAULTS
@@ -117,6 +118,9 @@ LABELS = {
         "view_lap_line": "Runde {lap} ({time:.2f} s){extra}",
         "view_invalid": " — ungültig",
         "view_hint": "Karte oder Graph anklicken: Marker springt synchron. Referenzrunde (orange) = schnellste gültige Runde.",
+        "view_replay": "3D-Replay exportieren",
+        "view_replay_saved": "3D-Replay gespeichert und geöffnet: {file}",
+        "view_replay_need": "Bitte zuerst eine Aufzeichnung laden und eine Runde wählen.",
     },
     "en": {
         "title": "R3E Setup Coach",
@@ -202,6 +206,9 @@ LABELS = {
         "view_lap_line": "Lap {lap} ({time:.2f} s){extra}",
         "view_invalid": " — invalid",
         "view_hint": "Click map or graph: marker moves in sync. Reference lap (orange) = fastest valid lap.",
+        "view_replay": "Export 3D replay",
+        "view_replay_saved": "3D replay saved and opened: {file}",
+        "view_replay_need": "Please load a recording and pick a lap first.",
     },
 }
 
@@ -639,6 +646,9 @@ class CoachGui(QMainWindow):
         load = QPushButton(self.t["view_load"])
         load.clicked.connect(self.viewer_load_log)
         grid.addWidget(load, 0, 3)
+        replay_btn = QPushButton(self.t["view_replay"])
+        replay_btn.clicked.connect(self.export_replay_3d)
+        grid.addWidget(replay_btn, 0, 4)
         grid.addWidget(QLabel(self.t["view_lap"]), 1, 0)
         self.viewer_lap_combo = QComboBox()
         self.viewer_lap_combo.currentIndexChanged.connect(self.viewer_select_lap)
@@ -710,6 +720,21 @@ class CoachGui(QMainWindow):
         self.viewer_marker_label.setText(self.t["view_loaded"].format(
             track=data.meta.get("track", "?"), vehicle=data.meta.get("vehicle", "?"),
             laps=len(data.laps), samples=data.n))
+
+    def export_replay_3d(self):
+        """P3 (1.3.0): 3D-Replay als eigenständige HTML exportieren."""
+        if self.viewer_data is None or self.viewer_lap is None:
+            self.viewer_marker_label.setText(self.t["view_replay_need"])
+            return
+        try:
+            path = export_replay(self.viewer_data, self.viewer_lap,
+                                self.viewer_best)
+        except (OSError, ValueError) as exc:
+            self.viewer_marker_label.setText(str(exc))
+            return
+        self.status_label.setText(
+            self.t["view_replay_saved"].format(file=path))
+        QDesktopServices.openUrl(QUrl.fromLocalFile(path))
 
     def viewer_select_lap(self, index):
         if self.viewer_data is None or index < 0:

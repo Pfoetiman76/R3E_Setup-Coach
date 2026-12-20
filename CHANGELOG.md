@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.3.0.0 (20.12.2026) — Viewer P3: 3D-Replay als eigenständige HTML exportieren
+
+- NEU Knopf **„3D-Replay exportieren"** im Viewer-Reiter: erzeugt aus dem geladenen Coachlog und der gewählten Runde (A) plus Referenzrunde (B = schnellste gültige Runde, orange Ghost) eine vollständig eigenständige Offline-HTML-Datei `<name>_3d-replay.html` neben der Aufzeichnung und öffnet sie im Browser — keine Installation, kein Server, kein Three.js, läuft auch offline auf jedem Rechner (P3 der Viewer-Roadmap)
+- NEU `r3e_coach/replay3d.py`: eingebettete, um Platzhalter erweiterte Vorlage des 3D-Replay-Design-Previews (Canvas-2D-3D-Projektion): Play/Pause, variable Rate, Follow-Cam, Kanal-Toggles, Minimap, Höhenprofil, HUD, Gap-Graph, Balance-Färbung, Doppelwände in Farbpaaren (dunkel = Runde A, hell = Runde B)
+- Gap = kumulative Zeitdifferenz beim Passieren gleicher lap_distance (t_A − t_B, >0 = A langsamer) — wie im Rundenauswahl-Design festgelegt
+- `viewer.py`: optionale Replay-Kanäle pos_y (Höhe), throttle, brake, steer, g_lat (Fallback 0); FIX im Index-Mapping, damit pos_y aus 44-Spalten-Logs tatsächlich geladen wird
+- Daten reduziert gerundet (Zeit ms, Speed 0,1 km/h, Kanäle 2 Dezimalen), nan durch letzten endlichen Wert ersetzt; unersetzte Platzhalter werfen einen Fehler statt eine kaputte Seite zu schreiben
+- 6 neue Tests (test_replay3d.py); Echtdaten-Verifikation: Nürburgring GP Clio Runde 6 (102,05 s) vs. Runde 10 (100,99 s, Referenz), 349 KB HTML, Höhendaten 82,9–116,0 m korrekt
+
 ## 1.2.0.0 (20.12.2026) — Viewer P1.1: Streckenkarte und Speed-Graph mit Klick-Sync
 
 - NEU Reiter "5) Viewer (Karte & Graph)": lädt ein 44-Spalten-Coachlog und zeigt Streckenkarte (pos_x/pos_z) und Speed-Graph (Speed über lap_distance) nebeneinander — Karte oder Graph anklicken setzt denselben Marker synchron in beiden Ansichten (Klick-Sync, P1.1 der Viewer-Roadmap)
