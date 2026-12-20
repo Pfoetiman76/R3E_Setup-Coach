@@ -345,11 +345,11 @@ def _grip_findings(session, ctx):
         out.append(Finding(
             "tire_wear_axle", "tyres", "medium",
             {"de": f"Vorderachse nutzt sich schneller ab als das Heck (Rest-Grip vorne {1 - front_wear:.2f}, "
-                   f"hinten {1 - rear_wear:.2f}) — die Front arbeitet zu viel: Balance-Arbeit nach vorne verlagern, "
-                   f"bevor der Vorderreifen einfällt.",
+                   f"hinten {1 - rear_wear:.2f}) — die Front arbeitet zu viel: Balance-Arbeit nach hinten verlagern, "
+                   f"bevor der Vorderreifen einfällt (Rest-Grip enthält auch den Temperatureffekt).",
              "en": f"Front axle wears faster than the rear (remaining grip front {1 - front_wear:.2f}, "
-                   f"rear {1 - rear_wear:.2f}) — the front is doing too much: shift balance work forward "
-                   f"before the front tyre falls off."},
+                   f"rear {1 - rear_wear:.2f}) — the front is doing too much: shift balance work rearward "
+                   f"before the front tyre falls off (remaining grip includes the temperature effect)."},
             [{"de": "Nach der Balance-Korrektur (Stabi/Aero) Vorderreifen beim nächsten Stint beobachten.",
               "en": "Watch the front tyre over the next stint after the balance change (ARB/aero)."}],
             data={"direction": "front", "front_grip": round((vals["fl"] + vals["fr"]) / 2, 3),

@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.1.0.1 (20.12.2026) — Reifen-Hinweise: Widersprüche und Richtungsfehler behoben
+
+- FIX `tyre_wear_axle` (Vorderachse): Text-Empfehlung war invertiert — "Balance-Arbeit nach vorne verlagern" (en: "shift balance work forward") bedeutet mehr Frontlast; korrekt ist **nach hinten** (en: rearward). Der konkrete Advice (Stabi vorne weicher) war bereits richtig. Zusätzlicher Hinweis, dass Rest-Grip auch den Temperatureffekt enthält
+- FIX `tyre_temp_window`: Fenster wird jetzt **pro Achse** und nur über die **letzten 30 % der Session** bewertet statt als Gesamt-Ø über die ganze Session. Bisher zogen Warmfahrrunden und die kältere andere Achse (bei Fronttrieblern das Heck) den Ø unter das Fenster — Ergebnis war "Reifen insgesamt zu kalt → Druck rundum erhöhen" direkt neben "Vorderreifen heißer → Druck vorne senken", und vorne hoben sich beide auf
+- FIX `tyre_temp_balance` (Front heißer): Deutung "zu viel Grip vorne / Schlupf hinten" ersetzt durch die realistische Ursache (Vorderachse leistet mehr Arbeit: Traktion, Bremsen, Lenken; bei Fronttrieblern normal). Flügel-Advice ("Frontflügel zurück oder Heckflügel hoch") entfernt — kollidierte mit der Untersteuer-Empfehlung "Frontflügel hoch" und ist für Autos ohne Aero-Setup nutzlos; stattdessen Stabi vorne weicher / Bremsbalance nach hinten. Heck-heißer-Zweig analog ohne Flügel
+- FIX `rule_consistency`: bewertet nur noch vollständige Runden (lap_time direkt vor dem lap_no-Wechsel, >30 s, lap_distance >500 m). Bisher lieferten Fenster-Artefakte der lap_time-Spur (Reset mitten in der Runde, Standstart-Reste) Phantomen-Rundenzeiten wie "Best 10,000 s → 464,9 % Streuung". Alte Logs ohne lap_no/lap_distance nutzen den Fallback mit 30-s-Untergrenze
+- `advice.py`: Druck-Fenster-Advice achsenspezifisch (nur die betroffene Achse, nicht mehr rundum)
+
+
+
 ## 1.1.0.0 (20.12.2026) — Kurvenweise Balance-Analyse aus den gefahrenen Runden
 
 - NEU: `balance.py` — der Coach liest jetzt aus den 44-Spalten-Coachlogs (yaw, lap_distance, tire_grip) echte Fahrzustände statt aus Session-Mittelwerten zu raten:
