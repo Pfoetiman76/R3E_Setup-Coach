@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.1.0.3 (20.12.2026) — Stabi-Redundanz in den priorisierten Schritten behoben
+
+- FIX Redundanz in "Empfohlene nächste Schritte": Band-Findings desselben Signals (z. B. Untersteuern in Langsam- UND Mittelkurven) mappten auf dieselbe Änderung, sodass "Stabi vorne eine Stufe weicher" (und ebenso "Stabi hinten weicher") mehrfach in der Liste stand (Live-Beispiel Clio-Session: doppelt arb_front, doppelt arb_rear). `build_advice()` entdoppelt jetzt: Jedes Setup-Feld (Stabi, Flügel, Druck Achse, Bremsbalance, Fahrhöhe, Sturz) erscheint genau einmal — die erste, d. h. wichtigste Nennung gewinnt; widersprüchliche Zweit-Empfehlungen am selben Feld entfallen damit ebenfalls. Freitext-Hinweise ohne Feld (Druck je Seite) werden über den Wortlaut entdoppelt. Die Fundstellen selbst bleiben unverändert alle sichtbar, nur die Schrittliste ist sauber
+- Betrifft GUI-Schrittliste, Setup-Zettel, JSON-Export und Bericht gleichermaßen (zentral in `advice.py`)
+
+
+
 ## 1.1.0.2 (20.12.2026) — PitBoss-Handoff: Pflichtboxenstop-Status
 
 - NEU Feld `mandatory_pitstop` (bool) in der PitBoss-Handoff-JSON (`r3e-coach-pitstop.json`): PitBoss kann den Pflichtboxenstop aus Coach 1.0.0.2 jetzt auf der VR-Tafel anzeigen — das Flag wird aus der Strategie-Empfehlung abgeleitet (Grund "Pflichtboxenstop: mindestens 2 Reifen wechseln" in `reasons`). Abwärtskompatibel: PitBoss-Versionen ohne das Feld laufen unverändert weiter

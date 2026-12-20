@@ -278,7 +278,24 @@ def build_advice(findings, chassis=None, tires=None):
                 out.append(_step_advice(rule, sev, field, +1, "höher", "higher",
                                         "Fahrzeug schlägt auf Geraden durch",
                                         "car bottoms out on straights", chassis))
-    return out
+
+    # 1.1.0.3: Redundanz-Filter. Band-Findings desselben Signals (z. B.
+    # Untersteuern in Langsam- UND Mittelkurven) mappen auf dieselbe Änderung
+    # ("Stabi vorne weicher"), weitere Regeln können dasselbe Setup-Feld
+    # erneut nennen. Jedes Setup-Feld landet nur EINMAL in der Liste — die
+    # erste (= wichtigste, analyze sortiert high→low) Nennung gewinnt. Das
+    # entfernt auch widersprüchliche Zweit-Empfehlungen am selben Feld.
+    # Freitext-Hinweise ohne Feld (z. B. Reifendruck je Seite) werden über
+    # ihren Wortlaut entdoppelt.
+    seen = set()
+    uniq = []
+    for a in out:
+        key = a.get("field") or (a.get("text") or {}).get("de", "")
+        if key in seen:
+            continue
+        seen.add(key)
+        uniq.append(a)
+    return uniq
 
 
 def advice_dicts(advice, lang="de"):

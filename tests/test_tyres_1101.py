@@ -62,14 +62,20 @@ def test_window_hot_axle_triggers_hot_state():
 
 
 def test_window_advice_is_axle_specific_not_all_round():
-    # Front kalt, Heck heiss: Advice darf nur die jeweilige Achse nennen
+    # Front kalt, Heck heiss: Advice nennt nur die jeweilige Achse. Seit 1.1.0.3
+    # entdoppelt build_advice pro Setup-Feld: pressure_rear hat das (hoehere)
+    # tyre_temp_balance-Finding (rear_hot) schon, das Fenster-Finding fuer das
+    # Heck faellt weg - die Front (kalt, sonst nirgends beraten) bleibt.
     cols = tyre_cols(fl=68.0, fr=68.0, rl=110.0, rr=110.0)
     findings = analyze(make_session(**cols), Ctx())
     advice = build_advice(findings)
-    fields = [a["field"] for a in advice if a["rule"] == "tyre_temp_window"]
-    assert "pressure_front" in fields and "pressure_rear" in fields
+    win_fields = [a["field"] for a in advice if a["rule"] == "tyre_temp_window"]
+    assert win_fields == ["pressure_front"]
     texts = " ".join(a["text"]["de"] for a in advice if a["rule"] == "tyre_temp_window")
     assert "rundum" not in texts
+    # pressure_rear kommt genau einmal (aus tyre_temp_balance) vor
+    all_fields = [a["field"] for a in advice]
+    assert all_fields.count("pressure_rear") == 1
 
 
 def test_front_hot_balance_advice_has_no_wing_contradiction():
