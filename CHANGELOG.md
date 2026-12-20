@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.4.0.1 (20.12.2026) — KI-Hinweis im Fenstertitel + PayPal-Spende-Button
+
+- NEU KI-Hinweis im Fenstertitel: „R3E Setup-Coach <Version> – AI modified" (die App ist KI-unterstützt gebaut/angepasst; analog PitBoss)
+- NEU „Spende ☕"-Button in der Statusleiste (neben „Update installieren") öffnet https://www.paypal.me/MWijnandts im Browser
+- Beide Funktionen waren als PR #32/#33 bereits gemergt, sind aber beim 1.2.0.0-Viewer-Patch verloren gegangen (der Patch basierte auf einem gui.py-Stand ohne sie) — jetzt wiederhergestellt und dauerhaft im Hauptstand verankert
+
 ## 1.4.0.0 (20.12.2026) — Sprachsteuerung Push-to-Talk + M3 Pit-Menü-Automatik
 
 - NEU Reiter 4, Gruppe **„Sprachsteuerung (Push-to-Talk)"**: Button gedrückt halten, sprechen, loslassen — offline erkennnt mit VOSK (deutsch, ~45 MB, CPU, optional: `pip install r3e-setup-coach[voice]`), deutscher vosk-model-Ordner einfach neben die App legen. Ohne VOSK startet und läuft der Coach unverändert weiter (Statusmeldung zeigt, was fehlt)

@@ -120,6 +120,7 @@ LABELS = {
         "update_current": "Version {version} — aktuell",
         "update_check_failed": "Version {version} — Update-Prüfung fehlgeschlagen",
         "update_btn": "Update installieren",
+        "donate_btn": "Spende ☕",
         "update_downloading": "Update wird geladen …",
         "update_restart": "Update installiert — App startet neu …",
         "update_error": "Update fehlgeschlagen: {err}",
@@ -221,6 +222,7 @@ LABELS = {
         "update_current": "Version {version} — up to date",
         "update_check_failed": "Version {version} — update check failed",
         "update_btn": "Install update",
+        "donate_btn": "Donate ☕",
         "update_downloading": "Downloading update …",
         "update_restart": "Update installed — restarting app …",
         "update_error": "Update failed: {err}",
@@ -479,7 +481,8 @@ class CoachGui(QMainWindow):
         self._update_signals = _UpdateSignals()
         self._update_signals.done.connect(self._on_update_done)
         self._update_signals.failed.connect(self._on_update_error)
-        self.setWindowTitle(f"{self.t['title']} {__version__}")
+        self.setWindowTitle(
+            f"{self.t['title']} {__version__} – AI modified")
         self.resize(880, 640)
 
         tabs = QTabWidget()
@@ -496,6 +499,9 @@ class CoachGui(QMainWindow):
         self.update_btn.setEnabled(False)
         self.update_btn.clicked.connect(self.install_update)
         self.statusBar().addPermanentWidget(self.update_btn)
+        self.donate_btn = QPushButton(self.t["donate_btn"])
+        self.donate_btn.clicked.connect(self.open_donation)
+        self.statusBar().addPermanentWidget(self.donate_btn)
 
         self.rec_poll = QTimer(self)
         self.rec_poll.setInterval(500)
@@ -1340,6 +1346,14 @@ class CoachGui(QMainWindow):
             self._show(self.t["update_check_failed"].format(version=__version__))
         else:
             self._show(self.t["update_current"].format(version=__version__))
+
+    def open_donation(self):
+        """Spenden-Link (PayPal) im Browser öffnen."""
+        try:
+            QDesktopServices.openUrl(
+                QUrl("https://www.paypal.me/MWijnandts"))
+        except Exception:
+            pass
 
     def install_update(self):
         if self.update_info is None:
