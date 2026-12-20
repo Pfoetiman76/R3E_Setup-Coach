@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "r3e-setup-coach"
-version = "1.3.0.0"
+version = "1.4.0.0"
 description = "Zeichnet RaceRoom-Telemetrie über die R3E-Shared-Memory-Schnittstelle auf und gibt konkrete Setup-Empfehlungen"
 readme = "README.md"
 requires-python = ">=3.9"
@@ -13,6 +13,7 @@ dependencies = ["PySide6>=6.6"]
 
 [project.optional-dependencies]
 test = ["pytest>=7"]
+voice = ["vosk>=0.3.45", "sounddevice>=0.4.6"]
 exe = ["pyinstaller>=6"]
 
 [project.scripts]
