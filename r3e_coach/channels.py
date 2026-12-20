@@ -22,6 +22,16 @@ BASE_PATTERNS = {
         r"^glong$", r"^longg$", r"^gforcelong$", r"^gforcex$",
         r"^longacc(?:el(?:eration)?)?$", r"^longitudinalacc(?:el(?:eration)?)?$", r"^accellong$",
     ],
+    # 1.1.0: Kanäle der 44-Spalten-Coachlogs für die Kurven-Analyse
+    "yaw": [r"^yaw$", r"^heading$", r"^orientationyaw$"],
+    "pitch": [r"^pitch$", r"^orientationpitch$"],
+    "roll": [r"^roll$", r"^orientationroll$"],
+    "lap_distance": [r"^lapdistance$", r"^distancelap$", r"^lapdist$"],
+    "lap_no": [r"^lapno$", r"^lapnumber$", r"^lapnum$"],
+    "pos_x": [r"^posx$", r"^positionx$", r"^x$"],
+    "pos_y": [r"^posy$", r"^positiony$", r"^y$"],
+    "pos_z": [r"^posz$", r"^positionz$", r"^z$"],
+    "downforce": [r"^downforcen$", r"^downforce$", r"^aerodownforce$"],
 }
 
 CORNER_STEMS = {
@@ -29,6 +39,9 @@ CORNER_STEMS = {
     "tyre_press": ["tyrepress", "tirepress", "tp"],
     "brake_temp": ["braketemp", "brakedisktemp", "brakedisctemp"],
     "susp_travel": ["susptravel", "suspensiontravel", "wheely", "susppos", "rideheight"],
+    # 1.1.0: Rest-Grip (R3E liefert 1.0 = frisch) je Rad
+    "tyre_grip": ["tyregrip", "tiregrip"],
+    "tyre_wear": ["tyrewear", "tirewear"],
 }
 
 

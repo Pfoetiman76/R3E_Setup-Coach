@@ -5,6 +5,11 @@ aus setups.json: Wo ein aktueller Wert vorliegt, nennt der Coach ein
 konkretes Ziel (z. B. "Stabi vorne: 4 → 3" oder "Bremsbalance: 56 % → 54 %"),
 sonst eine klar gerichtete Stufenänderung ("eine Stufe weicher").
 
+1.1.0: Abbildung der kurvenweisen Balance-Fundstellen (balance.py):
+Langsamkurven-Untersteuern -> mechanisch (Stabi vorn), Schnellkurven-
+Untersteuern -> Aero (Frontflügel), Übersteuern -> Stabi hinten bzw.
+Heckflügel.
+
 Qt-frei, reine Python-Standardbibliothek — dieselben Regeln wie
 parser/rules/store (R3E-Datenkonzept).
 """
@@ -26,7 +31,9 @@ LABELS = {
     "ride_height_rear": {"de": "Fahrzeughöhe hinten", "en": "Rear ride height"},
     "wing_front": {"de": "Frontflügel", "en": "Front wing"},
     "wing_rear": {"de": "Heckflügel", "en": "Rear wing"},
-    "brake_bias": {"de": "Bremsbalance", "en": "Brake balance"},
+    "camber_front": {"de": "Sturz vorne", "en": "Front camber"},
+    "camber_rear": {"de": "Sturz hinten", "en": "Rear camber"},
+    "brake_bias": {"de": "Bremsbalance", "en": "Brake bias"},
     "pressure_front": {"de": "Reifendruck vorne", "en": "Front tyre pressure"},
     "pressure_rear": {"de": "Reifendruck hinten", "en": "Rear tyre pressure"},
 }
@@ -105,8 +112,7 @@ def _delta_advice(rule, severity, field, delta, reason_de, reason_en, values):
     word_de, word_en = ("erhöhen", "raise") if delta > 0 else ("senken", "lower")
     if current is not None:
         return _with_value(rule, severity, field, current, current + delta,
-                           f"{word_de} um {amount} {unit}", f"{word_en} by {amount} {unit}",
-                           reason_de, reason_en)
+                           f"{word_de} um {amount} {unit}", f"{word_en} by {amount} {unit}", reason_de, reason_en)
     return _without_value(rule, severity, field,
                           f"um {amount} {unit} {word_de}", f"{word_en} by {amount} {unit}")
 
@@ -178,6 +184,57 @@ def build_advice(findings, chassis=None, tires=None):
                                     "Heck in Schnellkurven unruhig — Abtrieb hinten fehlt",
                                     "nervous rear in fast corners — rear downforce missing",
                                     chassis))
+        elif rule == "balance_understeer":
+            # 1.1.0: gemessene Kurven-Analyse — Schnellkurven Aero, sonst mechanisch
+            band = data.get("band", "slow")
+            if band == "fast":
+                out.append(_step_advice(rule, sev, "wing_front", +1, "höher", "higher",
+                                        "Untersteuern in Schnellkurven (Gierraten-Messung) — Abtrieb vorn fehlt",
+                                        "understeer in fast corners (yaw-rate measurement) — front downforce missing",
+                                        chassis))
+            else:
+                out.append(_step_advice(rule, sev, "arb_front", -1, "weicher", "softer",
+                                        "Untersteuern beim Einlenken (Gierraten-Messung)",
+                                        "understeer on corner entry (yaw-rate measurement)",
+                                        chassis))
+        elif rule == "balance_oversteer":
+            # 1.1.0: Heck begrenzt — mechanisch, in Schnellkurven zusätzlich Aero
+            out.append(_step_advice(rule, sev, "arb_rear", -1, "weicher", "softer",
+                                    "Übersteuern des Hecks (Gierraten-/Gegenlenk-Messung)",
+                                    "rear oversteer (yaw-rate/countersteer measurement)",
+                                    chassis))
+            if data.get("band") == "fast":
+                out.append(_step_advice(rule, sev, "wing_rear", +1, "höher", "higher",
+                                        "Übersteuern in Schnellkurven — Abtrieb hinten fehlt",
+                                        "oversteer in fast corners — rear downforce missing",
+                                        chassis))
+        elif rule == "tire_wear_axle":
+            # 1.1.0: Achs-Verschleiß aus Rest-Grip — Balance-Arbeit lenken
+            direction = data.get("direction", "front")
+            if direction == "front":
+                out.append(_step_advice(rule, sev, "arb_front", -1, "weicher", "softer",
+                                        "Vorderachse nutzt sich schneller ab — Front entlasten",
+                                        "front axle wears faster — unload the front",
+                                        chassis))
+            else:
+                out.append(_step_advice(rule, sev, "arb_rear", -1, "weicher", "softer",
+                                        "Hinterachse nutzt sich schneller ab — Heck entlasten",
+                                        "rear axle wears faster — unload the rear",
+                                        chassis))
+        elif rule == "tire_wear_side":
+            # 1.1.0: Rest-Grip-Spreizung je Achse — Sturz-Seite korrigieren
+            axle = data.get("axle", "front")
+            field = "camber_front" if axle == "front" else "camber_rear"
+            lower = data.get("lower", "left")
+            low_de = "linken" if lower == "left" else "rechten"
+            low_en = "left" if lower == "left" else "right"
+            axle_de = "vorne" if axle == "front" else "hinten"
+            axle_en = "front" if axle == "front" else "rear"
+            out.append(_item(rule, sev, field, None, None,
+                             {"de": f"Sturz {axle_de} auf der {low_de} Seite um eine Stufe negativer — "
+                                    f"der Reifen dort trägt mehr Last (Rest-Grip-Spreizung).",
+                              "en": f"One step more negative camber {axle_en} on the {low_en} side — "
+                                    f"that tyre carries more load (remaining-grip split)."}))
         elif rule == "brake_balance":
             direction = data.get("direction", "too_front")
             delta = -2.0 if direction == "too_front" else +2.0

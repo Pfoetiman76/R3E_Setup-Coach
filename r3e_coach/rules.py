@@ -23,6 +23,13 @@ class Ctx:
     aero_fast_speed: float = 160.0
     aero_slow_speed: float = 110.0
     aero_min_samples: int = 10
+    # 1.1.0: kurvenweise Balance-Analyse (balance.py)
+    balance_corner_g: float = 0.5       # |g_lat| ab der eine Kurve beginnt
+    balance_min_samples: int = 12       # Mindestsamples je Kurve (50 Hz: ~0,25 s)
+    balance_us_ratio: float = 1.35      # Einlenk-Lenkaufwand über Baselinie -> Untersteuern
+    balance_os_r: float = 0.10          # rad/s Gierrate über kinematischer -> Übersteuern
+    balance_axle_wear_spread: float = 0.05   # Rest-Grip-Differenz Vorder-/Hinterachse
+    balance_side_wear_spread: float = 0.04   # Rest-Grip-Differenz links/rechts je Achse
 
 
 def _running_mask(session, min_speed):
@@ -320,7 +327,7 @@ def rule_aero(session, ctx):
             {"de": f"Zu viel Lenkaufwand in Schnellkurven ({fast_avg:.1f}° pro g über {ctx.aero_fast_speed:.0f} km/h "
                    f"gegenüber {slow_avg:.1f}° pro g in Langsamkurven) — Abtriebsbalance ist zu hecklastig.",
              "en": f"Excess steering effort in fast corners ({fast_avg:.1f}° per g above {ctx.aero_fast_speed:.0f} km/h "
-                   f"vs {slow_avg:.1f}° per g in slow corners) — aero balance is too rear-heavy."},
+                   f"vs. {slow_avg:.1f}° per g in slow corners) — aero balance is too rear-heavy."},
             [{"de": "Frontflügel eine Stufe höher (R3E-Menü: Aero).",
               "en": "Raise front wing one step (R3E menu: Aero)."},
              {"de": "Alternativ Heckflügel eine Stufe niedriger — senkt Luftwiderstand und hält Abtrieb vorn.",
@@ -355,7 +362,18 @@ SEVERITY_ORDER = {"high": 0, "medium": 1, "low": 2}
 def analyze(session, ctx=None):
     ctx = ctx or Ctx()
     findings = []
+    # 1.1.0: kurvenweise Balance-Analyse geht vor; mit yaw-Kanälen ersetzt
+    # sie die Lenkwinkel-/Aero-Heuristiken (desselbe Signale, echte Messung).
+    from .balance import analyze_balance
+    bal = analyze_balance(session, ctx)
+    findings.extend(bal)
+    bal_us_fast = any(f.rule == "balance_understeer" and f.data.get("band") == "fast"
+                     for f in bal)
     for rule in RULES:
+        if bal and rule is rule_handling:
+            continue
+        if bal_us_fast and rule is rule_aero:
+            continue
         findings.extend(rule(session, ctx))
     findings.sort(key=lambda f: SEVERITY_ORDER.get(f.severity, 3))
     return findings
