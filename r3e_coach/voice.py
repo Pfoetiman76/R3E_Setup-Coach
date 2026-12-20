@@ -164,8 +164,9 @@ def find_vosk_model(search_dirs=None):
         candidates.append(exe_dir)
     except Exception:
         pass
-    candidates.extend([Path.home(), Path.home() / "Documents",
-                       Path("C:") / ""])
+    # Modellordner neben der Exe (exe-dir / _MEIPASS) reicht; Home und
+    # Documents als Fallback. Keine Laufwerks-Enumeration (zu langsam).
+    candidates.extend([Path.home(), Path.home() / "Documents"])
     for base in candidates:
         try:
             if not base.is_dir():
