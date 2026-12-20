@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.1.0.0 (20.12.2026) — Kurvenweise Balance-Analyse aus den gefahrenen Runden
+
+- NEU: `balance.py` — der Coach liest jetzt aus den 44-Spalten-Coachlogs (yaw, lap_distance, tire_grip) echte Fahrzustände statt aus Session-Mittelwerten zu raten:
+  - Gierrate (aus der yaw-Spur, ±180°-Wrap aufgelöst) gegen die kinematische Gierrate (g_lat·g/v) — Vorzeichen-Konvention pro Session automatisch kalibriert (R3E 3.6: g_lat ist zur Gierrate invertiert, live an der Nürburgring-Clio-Session verifiziert)
+  - Untersteuern: absolute Lenkwinkel in der stabilen Kurvenmitte (>12° bei ≥0,8 g) und Ausreißer-Kurven gegen den Band-Median (Langsam-/Mittel-/Schnellkurven)
+  - Übersteuern: Gegenlenk-Ereignisse (Lenkrad gegen die Gierrichtung) und Gierrate über der kinematischen in der stabilen Kurvenmitte
+  - Reifen: Rest-Grip-Spreizung Vorder-/Hinterachse (tire_wear_axle) und links/rechts je Achse (tire_wear_side) aus den letzten 20 % der Session
+- `channels.py`: Auflösung der neuen Kanäle (yaw, pitch, roll, lap_distance, lap_no, pos_x/y/z, downforce, tyre_grip/tyre_wear je Rad)
+- `rules.py`/`advice.py`: neue Fundstellen mappen auf konkrete Setup-Schritte — Langsamkurven-Untersteuern → Stabi vorne weicher, Schnellkurven → Frontflügel hoch, Übersteuern → Stabi hinten weicher (Schnellkurven zusätzlich Heckflügel), Achs-Verschleiß → Front/Heck entlasten, Seiten-Spreizung → Sturz je Seite
+- Mit yaw-Kanälen ersetzt die Kurven-Analyse die alte Lenkwinkel-Heuristik (`rule_handling`); Aero-Regel entfällt, wenn Schnellkurven-Untersteuern bereits gemessen ist. Alte 24-Spalten-Logs laufen unverändert über die alten Regeln
+- 12 neue Tests (`test_balance.py`: Gierraten-Wrap, Vorzeichen-Kalibrierung, neutrale/untersteuernde/übersteuernde Sessions, Empfehlungs-Mapping, Grip-Spreizungen)
+
+
 ## 1.0.0.2 (18.12.2026) — Pflichtboxenstop + Motor-Aus-Hinweis
 
 - NEU: Pflichtboxenstop-Schalter im Pitstop-Reiter ( persistent in der Config): erzwingt "mindestens 2 Reifen wechseln" in der Empfehlung, auch ohne Verschleiß-Anlass
