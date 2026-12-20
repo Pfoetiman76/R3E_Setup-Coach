@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.4.0.0 (20.12.2026) — Sprachsteuerung Push-to-Talk + M3 Pit-Menü-Automatik
+
+- NEU Reiter 4, Gruppe **„Sprachsteuerung (Push-to-Talk)"**: Button gedrückt halten, sprechen, loslassen — offline erkennnt mit VOSK (deutsch, ~45 MB, CPU, optional: `pip install r3e-setup-coach[voice]`), deutscher vosk-model-Ordner einfach neben die App legen. Ohne VOSK startet und läuft der Coach unverändert weiter (Statusmeldung zeigt, was fehlt)
+- Befehlssatz (deutsch): „Wie viel Sprit habe ich noch?" / „Tank Status", „Reifenstatus", „Empfehlung vorlesen", **„Boxenstopp vorbereiten X Liter (und Reifen wechseln)"**, „Pflichtboxenstop an/aus", „Abbrechen"; Zahlen als Ziffern oder ausgeschrieben (fünfzehn, zweiundzwanzig). Antworten als Text im Reiter und per Sprachausgabe (Qt-TextToSpeech, wenn im System verfügbar)
+- NEU `r3e_coach/pitmenu.py` (M3): Pit-Menü-Automatik über die von Marcel in R3E zugewiesenen MFD-Tasten (U = MFD, J = Auswählen, Pfeiltasten = Navigation); Pit-Request und Begrenzer bleiben auf der Buttonbox. Sequenz (MFD öffnen → Pit-Register → Reifen → Tanken in 5-L-Schritten → bestätigen) datengetrieben als Plan, **standardmäßig Trockenlauf**: „Boxenstopp vorbereiten" plant und protokolliert die Tastensequenz, ohne etwas zu senden; der Schalter „Pit-MFD automatisch einstellen" schaltet scharf (pydirectinput, im Hintergrund-Thread, Speicherung in der Config). Vor dem ersten Live-Einsatz Trockenlauf verifizieren
+- Tastendrücke über injizierbaren Treiber (`_LoggingDriver` Trockenlauf / `PyDirectInputDriver` echt) — pydirectinput ist keine Pflichtabhängigkeit, pitmenu.py importiert auch ohne es sauber
+- `voice.py`: reiner Text-Parser (Qt-frei, vollständig getestet) getrennt von der Audio-Engine; Umlaute werden bei der Normalisierung transliteriert (ä→ae, ü→ue …), damit „fünfzehn" aus VOSK verlässlich als 15 Liter erkannt wird
+- 15 neue Tests (test_voice.py); ohne VOSK im Test-Umfeld läuft die Engine passiv (begin_utterance liefert False, wirft nie)
+
 ## 1.3.0.0 (20.12.2026) — Viewer P3: 3D-Replay als eigenständige HTML exportieren
 
 - NEU Knopf **„3D-Replay exportieren"** im Viewer-Reiter: erzeugt aus dem geladenen Coachlog und der gewählten Runde (A) plus Referenzrunde (B = schnellste gültige Runde, orange Ghost) eine vollständig eigenständige Offline-HTML-Datei `<name>_3d-replay.html` neben der Aufzeichnung und öffnet sie im Browser — keine Installation, kein Server, kein Three.js, läuft auch offline auf jedem Rechner (P3 der Viewer-Roadmap)

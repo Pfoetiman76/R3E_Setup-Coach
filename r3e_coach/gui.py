@@ -32,6 +32,12 @@ from .updater import _start_swap, check_for_update, prepare_update
 from .r3e_shared import R3EMemory
 from .strategy import DEFAULT_CONFIG as STRATEGY_DEFAULTS
 from .strategy import LiveStrategy, handoff_dict
+from .voice import (VoiceEngine, find_vosk_model, vosk_available,
+                    INTENT_FUEL_STATUS, INTENT_TIRE_STATUS,
+                    INTENT_RECOMMENDATION, INTENT_PREPARE_STOP,
+                    INTENT_MANDATORY_ON, INTENT_MANDATORY_OFF,
+                    INTENT_CANCEL)
+from .pitmenu import PitMenuController, _LoggingDriver
 
 LABELS = {
     "de": {
@@ -55,6 +61,19 @@ LABELS = {
         "pit_tire_change": "Reifen wechseln",
         "pit_tire_keep": "Reifen bleiben (schnellster Stop)",
         "pit_mandatory": "Pflichtboxenstop (mindestens 2 Reifen)",
+        "voice_group": "Sprachsteuerung (Push-to-Talk)",
+        "voice_btn": "Sprechen (gedrückt halten)",
+        "voice_none": "—",
+        "voice_off": "Sprachmodul nicht verfügbar — VOSK + sounddate (pip install vosk sounddevice) installieren und deutschen vosk-model-Ordner neben die App legen.",
+        "voice_ready": "Sprachsteuerung bereit — Button gedrückt halten und sprechen.",
+        "voice_rec": "Aufnahme … jetzt sprechen",
+        "voice_nocon": "Keine gültige Telemetrie — Frage im Rennen nochmal stellen.",
+        "voice_menu_check": "Pit-MFD automatisch einstellen (Trockenlauf zum Verifizieren)",
+        "voice_prep": "Boxenstopp vorbereitet: {liters} L, Reifen: {tires}",
+        "voice_cancel": "Abgebrochen.",
+        "voice_menu_dry": "MFD-Sequenz geplant (Trockenlauf): {n} Schritte",
+        "voice_menu_on": "MFD-Sequenz ausgeführt: {n} Schritte",
+        "voice_menu_err": "MFD-Fehler: {err}",
         "record": "Telemetrie aufzeichnen",
         "start": "Aufzeichnung starten",
         "stop": "Aufzeichnung stoppen",
@@ -143,6 +162,19 @@ LABELS = {
         "pit_tire_change": "change tires",
         "pit_tire_keep": "keep tires (fastest stop)",
         "pit_mandatory": "Mandatory stop (at least 2 tires)",
+        "voice_group": "Voice control (push-to-talk)",
+        "voice_btn": "Speak (hold)",
+        "voice_none": "—",
+        "voice_off": "Voice module unavailable — install VOSK + sounddevice (pip install vosk sounddevice) and place a German vosk-model folder next to the app.",
+        "voice_ready": "Voice control ready — hold the button and speak.",
+        "voice_rec": "Recording … speak now",
+        "voice_nocon": "No valid telemetry — ask again while racing.",
+        "voice_menu_check": "Set pit MFD automatically (dry run to verify)",
+        "voice_prep": "Pit stop prepared: {liters} L, tires: {tires}",
+        "voice_cancel": "Cancelled.",
+        "voice_menu_dry": "MFD sequence planned (dry run): {n} steps",
+        "voice_menu_on": "MFD sequence executed: {n} steps",
+        "voice_menu_err": "MFD error: {err}",
         "record": "Record telemetry",
         "start": "Start recording",
         "stop": "Stop recording",
@@ -475,10 +507,23 @@ class CoachGui(QMainWindow):
         str_cfg["mandatory_pitstop"] = bool(self.config.get("pit_mandatory",
                                                             False))
         self.str_engine = LiveStrategy(str_cfg)
+        self._last_snap = None
+        self._last_res = None
         self.str_memory = None
         self.str_poll = QTimer(self)
         self.str_poll.setInterval(1000)
         self.str_poll.timeout.connect(self._poll_strategy)
+        # 1.4.0.0: Sprachsteuerung (VOSK optional) + M3 Pit-Menü
+        self.voice_engine = VoiceEngine(find_vosk_model(),
+                                        callback=self.voice_command_received)
+        self.pit_menu_ctrl = PitMenuController(driver=_LoggingDriver(),
+                                              dry_run=True)
+        self._tts = None
+        try:
+            from PySide6.QtTextToSpeech import QTextToSpeech
+            self._tts = QTextToSpeech()
+        except Exception:
+            self._tts = None
         self.str_poll.start()
         # 1.2.0 (Viewer P1.1): Karte + Speed-Graph mit Klick-Sync
         self.viewer_data = None
@@ -624,11 +669,152 @@ class CoachGui(QMainWindow):
             bool(self.config.get("pit_mandatory", False)))
         self.pit_mandatory_check.toggled.connect(self._toggle_pit_mandatory)
         grid.addWidget(self.pit_mandatory_check, 6, 0, 1, 2)
+        # 1.4.0.0: Sprachsteuerung + M3 Pit-Menü-Automatik
+        vbox = QGroupBox(self.t["voice_group"])
+        vgrid = QGridLayout(vbox)
+        self.voice_status_label = QLabel("")
+        self.voice_status_label.setWordWrap(True)
+        vgrid.addWidget(self.voice_status_label, 0, 0, 1, 2)
+        self.voice_btn = QPushButton(self.t["voice_btn"])
+        self.voice_btn.pressed.connect(self.voice_ptt_pressed)
+        self.voice_btn.released.connect(self.voice_ptt_released)
+        vgrid.addWidget(self.voice_btn, 1, 0)
+        self.voice_heard_label = QLabel(self.t["voice_none"])
+        self.voice_heard_label.setWordWrap(True)
+        vgrid.addWidget(self.voice_heard_label, 1, 1)
+        self.pit_menu_check = QCheckBox(self.t["voice_menu_check"])
+        self.pit_menu_check.setChecked(
+            bool(self.config.get("pit_menu_enabled", False)))
+        self.pit_menu_check.toggled.connect(self._toggle_pit_menu)
+        vgrid.addWidget(self.pit_menu_check, 2, 0, 1, 2)
+        self.voice_last_label = QLabel(self.t["voice_none"])
+        self.voice_last_label.setWordWrap(True)
+        vgrid.addWidget(self.voice_last_label, 3, 0, 1, 2)
         page = QWidget()
         lay = QVBoxLayout(page)
         lay.addWidget(box)
+        lay.addWidget(vbox)
         lay.addStretch(1)
         return page
+
+    # ---------- Voice + M3 Pit-Menü (1.4.0.0) ----------
+
+    def _voice_state_text(self):
+        if self.voice_engine.available():
+            return self.t["voice_ready"]
+        if not vosk_available():
+            return self.t["voice_off"]
+        return self.t["voice_off"]
+
+    def voice_ptt_pressed(self):
+        if not self.voice_engine.available():
+            self.voice_status_label.setText(self._voice_state_text())
+            return
+        if self.voice_engine.begin_utterance():
+            self.voice_status_label.setText(self.t["voice_rec"])
+
+    def voice_ptt_released(self):
+        if not self.voice_engine.available():
+            return
+        self.voice_engine.end_utterance()
+        self.voice_status_label.setText(self._voice_state_text())
+
+    def voice_command_received(self, cmd, text):
+        """Callback aus VoiceEngine (GUI-Thread): Intent ausführen."""
+        self.voice_heard_label.setText(text or self.t["voice_none"])
+        if cmd is None:
+            return
+        t = self.t
+        if cmd.intent == INTENT_FUEL_STATUS:
+            snap = self._last_snap
+            if snap:
+                self._voice_answer(
+                    f"{snap['fuel_left']:.1f} Liter von {snap['fuel_capacity']:.0f} Litern an Bord.")
+            else:
+                self._voice_answer(t["voice_nocon"])
+        elif cmd.intent == INTENT_TIRE_STATUS:
+            snap = self._last_snap
+            if snap:
+                w = snap["wear"]
+                self._voice_answer(
+                    "Verschleiß vorne {:.0f} und {:.0f} Prozent, hinten {:.0f} und {:.0f} Prozent.".format(
+                        w[0] * 100, w[1] * 100, w[2] * 100, w[3] * 100))
+            else:
+                self._voice_answer(t["voice_nocon"])
+        elif cmd.intent == INTENT_RECOMMENDATION:
+            snap, res = self._last_snap, self._last_res
+            if snap and res:
+                parts = []
+                if res.refuel_liters > 0:
+                    parts.append("{:.0f} Liter nachtanken.".format(
+                        res.refuel_liters))
+                parts.append(("Reifen wechseln." if res.change_tires
+                              else "Reifen behalten."))
+                self._voice_answer(" ".join(parts))
+            else:
+                self._voice_answer(t["voice_nocon"])
+        elif cmd.intent == INTENT_PREPARE_STOP:
+            liters = cmd.liters
+            tires = cmd.change_tires
+            if liters is None and self._last_res is not None:
+                liters = self._last_res.refuel_liters
+                if not tires:
+                    tires = self._last_res.change_tires
+            liters = float(liters or 0.0)
+            self._voice_answer(t["voice_prep"].format(
+                liters=liters, tires=(t["pit_tire_change"] if tires
+                                      else t["pit_tire_keep"])))
+            self._voice_apply_menu(liters, tires)
+        elif cmd.intent == INTENT_MANDATORY_ON:
+            self.pit_mandatory_check.setChecked(True)
+            self._voice_answer(t["pit_mandatory"] + ": an.")
+        elif cmd.intent == INTENT_MANDATORY_OFF:
+            self.pit_mandatory_check.setChecked(False)
+            self._voice_answer(t["pit_mandatory"] + ": aus.")
+        elif cmd.intent == INTENT_CANCEL:
+            self._voice_answer(t["voice_cancel"])
+
+    def _voice_answer(self, text):
+        self.voice_last_label.setText(text)
+        try:
+            if self._tts is not None:
+                self._tts.say(text)
+        except Exception:
+            pass
+
+    def _voice_apply_menu(self, liters, change_tires):
+        """M3: Pit-MFD-Sequenz ausführen (Trockenlauf oder echt)."""
+        t = self.t
+        dry = not self.pit_menu_check.isChecked()
+        if dry:
+            ok, steps, errors = self.pit_menu_ctrl.apply(
+                refuel_liters=liters, change_tires=change_tires)
+            self._voice_answer(t["voice_menu_dry"].format(n=len(steps)))
+            return
+        try:
+            from .pitmenu import PyDirectInputDriver
+            ctrl = PitMenuController(driver=PyDirectInputDriver(),
+                                    dry_run=False)
+            threading.Thread(
+                target=lambda: ctrl.apply(refuel_liters=liters,
+                                          change_tires=change_tires),
+                daemon=True).start()
+            self._voice_answer(t["voice_menu_on"].format(
+                n=int(round(liters / 5.0)) + 8))
+        except Exception as exc:
+            self._voice_answer(t["voice_menu_err"].format(err=exc))
+
+    def _toggle_pit_menu(self, checked):
+        """M3-Schalter in der Config sichern (Fehler still)."""
+        try:
+            path = self._config_path or default_config_path()
+            data = load_gui_config(path)[0]
+            from .bridge_config import save_config
+            data["pit_menu_enabled"] = bool(checked)
+            save_config(path, data)
+            self._config_path = path
+        except Exception:
+            pass
 
     # ---------- Viewer P1.1 (1.2.0) ----------
 
@@ -781,6 +967,7 @@ class CoachGui(QMainWindow):
         if out is None:
             return
         snap, res = out
+        self._last_snap, self._last_res = snap, res
         self._write_pitstop_handoff(snap, res)
         total = snap["laps_total"] or 0
         self.pit_state_label.setText(
