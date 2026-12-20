@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.5.2.0 (20.12.2026) — Push-to-Talk-Taste systemweit + klarere Sprachmodul-Meldung
+
+- NEU konfigurierbare Push-to-Talk-Taste im Pitstop-Reiter (Feld „Push-to-Talk-Taste (systemweit, z. B. Buttonbox-Taste)"): beliebige Taste (z. B. f9, space, pause, scroll lock) wird global abgefragt — funktioniert auch, wenn das Coach-Fenster im Hintergrund oder in VR ist; Python-Bibliothek `keyboard` (optional, wird mit dem Installer gebündelt)
+- Push-to-Talk läuft threadsicher über eine Qt-Signal-Brücke (keyboard ruft aus eigenem Thread, GUI reagiert im GUI-Thread)
+- Leer lassen = nur der „Sprechen (gedrückt halten)"-Button, wie bisher
+- KLARERE Statusmeldungen: „Sprachmodul (VOSK) fehlt in dieser Installation — bitte die aktuelle Version installieren" (VOSK fehlt) vs. „Sprachmodell-Ordner fehlt — Installer ab 1.5.1.0 legt ihn automatisch mit" (Modell fehlt); Tippfehler „sounddate" behoben
+- NEU Erklärtext im Pitstop-Reiter: Pit-Menü = Boxen-Menü im Spiel (Tankmenge, Reifen); Trockenlauf (Standard) plant/protokolliert die Tastenfolge nur, es geht nichts ans Spiel — erst mit gesetztem Haken wird die Sequenz wirklich ins Spiel getippt
+
 ## 1.5.1.0 (20.12.2026) — VOSK-Sprachmodell direkt im Installer
 
 - Das deutsche VOSK-Modell (vosk-model-small-de-0.15, ~45 MB, Apache-2.0) wird vom Release-Workflow heruntergeladen und dem App-Ordner beigelegt — Zip-Bundle UND Installer enthalten ihn, das manuelle Herunterladen und Entpacken entfällt komplett

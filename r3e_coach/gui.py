@@ -64,11 +64,15 @@ LABELS = {
         "voice_group": "Sprachsteuerung (Push-to-Talk)",
         "voice_btn": "Sprechen (gedrückt halten)",
         "voice_none": "—",
-        "voice_off": "Sprachmodul nicht verfügbar — VOSK + sounddate (pip install vosk sounddevice) installieren und deutschen vosk-model-Ordner neben die App legen.",
+        "voice_off": "Sprachmodul (VOSK) fehlt in dieser Installation — bitte die aktuelle Version installieren; sie baut VOSK automatisch mit (kein pip nötig).",
+        "voice_no_model": "Sprachmodul ist da, aber der deutsche Modellordner (vosk-model-small-de) fehlt neben der App — der Installer ab 1.5.1.0 legt ihn automatisch mit in den Programmordner.",
+        "voice_key_label": "Push-to-Talk-Taste (systemweit, z. B. Buttonbox-Taste):",
+        "voice_key_hint": "Leer lassen = nur der Button oben. Beispiele: f9, space, pause, scroll lock",
         "voice_ready": "Sprachsteuerung bereit — Button gedrückt halten und sprechen.",
         "voice_rec": "Aufnahme … jetzt sprechen",
         "voice_nocon": "Keine gültige Telemetrie — Frage im Rennen nochmal stellen.",
-        "voice_menu_check": "Pit-MFD automatisch einstellen (Trockenlauf zum Verifizieren)",
+        "voice_menu_check": "Pit-Menü im Spiel automatisch einstellen (erst Trockenlauf prüfen!)",
+        "pit_mfd_hint": "Pit-Menü = das Boxen-Menü im Spiel (Tankmenge, Reifenwahl). „Boxenstopp vorbereiten …“ stellt es über deine MFD-Tasten (U, J, Pfeile) ein. Trockenlauf (Standard): die Tastenfolge wird nur geplant und protokolliert — es geht nichts ans Spiel, du kannst in Ruhe prüfen, ob die Reihenfolge stimmt. Erst wenn sie passt, Haken setzen: dann tippt der Coach die Sequenz wirklich ins Spiel.",
         "voice_prep": "Boxenstopp vorbereitet: {liters} L, Reifen: {tires}",
         "voice_cancel": "Abgebrochen.",
         "voice_menu_dry": "MFD-Sequenz geplant (Trockenlauf): {n} Schritte",
@@ -166,11 +170,15 @@ LABELS = {
         "voice_group": "Voice control (push-to-talk)",
         "voice_btn": "Speak (hold)",
         "voice_none": "—",
-        "voice_off": "Voice module unavailable — install VOSK + sounddevice (pip install vosk sounddevice) and place a German vosk-model folder next to the app.",
+        "voice_off": "Voice module (VOSK) missing in this installation — please install the latest version; it bundles VOSK automatically.",
+        "voice_no_model": "Voice module present, but the German model folder (vosk-model-small-de) is missing next to the app — installer 1.5.1.0+ ships it into the program folder.",
+        "voice_key_label": "Push-to-talk key (system-wide, e.g. button box key):",
+        "voice_key_hint": "Leave empty = only the button above. Examples: f9, space, pause, scroll lock",
         "voice_ready": "Voice control ready — hold the button and speak.",
         "voice_rec": "Recording … speak now",
         "voice_nocon": "No valid telemetry — ask again while racing.",
-        "voice_menu_check": "Set pit MFD automatically (dry run to verify)",
+        "voice_menu_check": "Set the in-game pit menu automatically (check the dry run first!)",
+        "pit_mfd_hint": "Pit menu = the in-game pit stop menu (refuel, tires). 'Prepare pit stop …' sets it via your MFD keys (U, J, arrows). Dry run (default): the key sequence is only planned and logged — nothing is sent to the game, verify the order at your leisure. Only tick the box once it matches: then the coach really types the sequence in game.",
         "voice_prep": "Pit stop prepared: {liters} L, tires: {tires}",
         "voice_cancel": "Cancelled.",
         "voice_menu_dry": "MFD sequence planned (dry run): {n} steps",
@@ -468,6 +476,13 @@ class _SpeedGraph(QWidget):
             self.win._viewer_set_index(idx)
 
 
+class _VoiceSignals(QObject):
+    # 1.5.2.0: threadsichere Bruecke fuer den systemweiten PTT-Hook
+    # (keyboard-Modul ruft aus eigenem Thread; Qt-Signale sind queued).
+    ptt_down = Signal()
+    ptt_up = Signal()
+
+
 class CoachGui(QMainWindow):
     def __init__(self, lang="de"):
         super().__init__()
@@ -522,6 +537,17 @@ class CoachGui(QMainWindow):
         # 1.4.0.0: Sprachsteuerung (VOSK optional) + M3 Pit-Menü
         self.voice_engine = VoiceEngine(find_vosk_model(),
                                         callback=self.voice_command_received)
+        # 1.5.2.0: systemweiter Push-to-Talk-Hotkey (keyboard, optional)
+        self._voice_kb = None
+        self._voice_hotkey_key = None
+        try:
+            import keyboard as _kb
+            self._voice_kb = _kb
+        except Exception:
+            self._voice_kb = None
+        self._voice_signals = _VoiceSignals()
+        self._voice_signals.ptt_down.connect(self.voice_ptt_pressed)
+        self._voice_signals.ptt_up.connect(self.voice_ptt_released)
         self.pit_menu_ctrl = PitMenuController(driver=_LoggingDriver(),
                                               dry_run=True)
         self._tts = None
@@ -688,19 +714,31 @@ class CoachGui(QMainWindow):
         self.voice_heard_label = QLabel(self.t["voice_none"])
         self.voice_heard_label.setWordWrap(True)
         vgrid.addWidget(self.voice_heard_label, 1, 1)
+        # 1.5.2.0: systemweite Push-to-Talk-Taste (z. B. Buttonbox-Taste)
+        vgrid.addWidget(QLabel(self.t["voice_key_label"]), 2, 0)
+        self.voice_key_edit = QLineEdit(
+            str(self.config.get("voice_ptt_key", "") or ""))
+        self.voice_key_edit.setToolTip(self.t["voice_key_hint"])
+        self.voice_key_edit.editingFinished.connect(
+            self._voice_apply_hotkey)
+        vgrid.addWidget(self.voice_key_edit, 2, 1)
         self.pit_menu_check = QCheckBox(self.t["voice_menu_check"])
         self.pit_menu_check.setChecked(
             bool(self.config.get("pit_menu_enabled", False)))
         self.pit_menu_check.toggled.connect(self._toggle_pit_menu)
-        vgrid.addWidget(self.pit_menu_check, 2, 0, 1, 2)
+        vgrid.addWidget(self.pit_menu_check, 3, 0, 1, 2)
+        pit_hint = QLabel(self.t["pit_mfd_hint"])
+        pit_hint.setWordWrap(True)
+        vgrid.addWidget(pit_hint, 4, 0, 1, 2)
         self.voice_last_label = QLabel(self.t["voice_none"])
         self.voice_last_label.setWordWrap(True)
-        vgrid.addWidget(self.voice_last_label, 3, 0, 1, 2)
+        vgrid.addWidget(self.voice_last_label, 5, 0, 1, 2)
         page = QWidget()
         lay = QVBoxLayout(page)
         lay.addWidget(box)
         lay.addWidget(vbox)
         lay.addStretch(1)
+        QTimer.singleShot(0, self._voice_apply_hotkey)
         return page
 
     # ---------- Voice + M3 Pit-Menü (1.4.0.0) ----------
@@ -710,7 +748,41 @@ class CoachGui(QMainWindow):
             return self.t["voice_ready"]
         if not vosk_available():
             return self.t["voice_off"]
-        return self.t["voice_off"]
+        return self.t["voice_no_model"]
+
+    def _voice_apply_hotkey(self):
+        # 1.5.2.0: systemweite PTT-Taste setzen (keyboard-Modul).
+        # Leerer Text = nur der GUI-Button. Hooks laufen im keyboard-
+        # Thread und werden ueber Qt-Signale in den GUI-Thread geschleust.
+        key = self.voice_key_edit.text().strip().lower()
+        kb = self._voice_kb
+        if kb is None:
+            return
+        try:
+            kb.unhook_all()
+        except Exception:
+            pass
+        self._voice_hotkey_key = None
+        if key:
+            try:
+                kb.on_press_key(
+                    key, lambda _e: self._voice_signals.ptt_down.emit(),
+                    suppress=False)
+                kb.on_release_key(
+                    key, lambda _e: self._voice_signals.ptt_up.emit(),
+                    suppress=False)
+                self._voice_hotkey_key = key
+            except Exception:
+                self._voice_hotkey_key = None
+        try:
+            path = self._config_path or default_config_path()
+            data = load_gui_config(path)[0]
+            from .bridge_config import save_config
+            data["voice_ptt_key"] = key
+            save_config(path, data)
+            self._config_path = path
+        except Exception:
+            pass
 
     def voice_ptt_pressed(self):
         if not self.voice_engine.available():
