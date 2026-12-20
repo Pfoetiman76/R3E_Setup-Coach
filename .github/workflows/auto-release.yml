@@ -50,6 +50,13 @@ jobs:
       - name: App bauen (PyInstaller onedir)
         if: steps.ver.outputs.exists == 'false'
         run: pyinstaller --onedir --windowed --noupx --icon assets/app.ico --add-data "assets/app.ico;." --add-data "assets/app.png;." --collect-all vosk --collect-all sounddevice --name "R3E-Setup-Coach" r3e-coach-gui.py
+      - name: VOSK-Sprachmodell (deutsch) beilegen
+        if: steps.ver.outputs.exists == 'false'
+        shell: pwsh
+        run: |
+          Invoke-WebRequest -Uri "https://alphacephei.com/vosk/models/vosk-model-small-de-0.15.zip" -OutFile model.zip
+          Expand-Archive model.zip -DestinationPath dist\R3E-Setup-Coach
+          Remove-Item model.zip
       - name: SHA256 der Exe
         if: steps.ver.outputs.exists == 'false'
         run: powershell "(Get-FileHash dist\R3E-Setup-Coach\R3E-Setup-Coach.exe -Algorithm SHA256).Hash | Out-File dist\R3E-Setup-Coach\SHA256.txt -Encoding ascii"
