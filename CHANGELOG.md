@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.5.0.0 (20.12.2026) — Sprachmodul direkt in der Exe (VOSK + sounddevice im Build)
+
+- FIX: `pip install vosk sounddevice` hilft bei der installierten Exe nicht — die Pakete müssen in den Build. `vosk` + `sounddevice` sind jetzt Teil des Build-Extras (`pip install .[exe]`) und PyInstaller packt beide mit (`--collect-all vosk --collect-all sounddevice`), damit libvosk und PortAudio in der onedir-Exe landen
+- `find_vosk_model`: keine Laufwerks-Enumeration mehr (war unnötig langsam); Modellordner neben der Setup-Coach-Exe wird gefunden, Fallbacks Home und Documents
+- Einrichtung beim Anwender: deutsches VOSK-Modell (z. B. vosk-model-small-de-0.15, ~45 MB) von alphacephei.com/vosk/models herunterladen, ZIP entpacken und den Modellordner neben die R3E-Setup-Coach.exe legen — die Sprachsteuerung zeigt dann „bereit"
+- Ohne Modellordner startet die App unverändert, die Statusmeldung im Pitstop-Reiter sagt, was fehlt
+
 ## 1.4.0.1 (20.12.2026) — KI-Hinweis im Fenstertitel + PayPal-Spende-Button
 
 - NEU KI-Hinweis im Fenstertitel: „R3E Setup-Coach <Version> – AI modified" (die App ist KI-unterstützt gebaut/angepasst; analog PitBoss)
