@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.1.0.2 (20.12.2026) — PitBoss-Handoff: Pflichtboxenstop-Status
+
+- NEU Feld `mandatory_pitstop` (bool) in der PitBoss-Handoff-JSON (`r3e-coach-pitstop.json`): PitBoss kann den Pflichtboxenstop aus Coach 1.0.0.2 jetzt auf der VR-Tafel anzeigen — das Flag wird aus der Strategie-Empfehlung abgeleitet (Grund "Pflichtboxenstop: mindestens 2 Reifen wechseln" in `reasons`). Abwärtskompatibel: PitBoss-Versionen ohne das Feld laufen unverändert weiter
+- Test: Handoff enthält `mandatory_pitstop` korrekt False/True je nach Pflichtboxenstop-Einstellung
+
+
+
 ## 1.1.0.1 (20.12.2026) — Reifen-Hinweise: Widersprüche und Richtungsfehler behoben
 
 - FIX `tyre_wear_axle` (Vorderachse): Text-Empfehlung war invertiert — "Balance-Arbeit nach vorne verlagern" (en: "shift balance work forward") bedeutet mehr Frontlast; korrekt ist **nach hinten** (en: rearward). Der konkrete Advice (Stabi vorne weicher) war bereits richtig. Zusätzlicher Hinweis, dass Rest-Grip auch den Temperatureffekt enthält

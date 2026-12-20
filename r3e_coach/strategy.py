@@ -293,6 +293,10 @@ def handoff_dict(snap, result):
         "announce": (["Motor ausschalten"]
                      if (result.refuel_liters > 0 or result.change_tires)
                      else []),
+        # 1.1.0.2: Pflichtboxenstop-Status für PitBoss (Tafelzeile + TTS) —
+        # der Coach trägt den Grund in reasons, PitBoss liest das Flag direkt.
+        "mandatory_pitstop": any("Pflichtboxenstop" in str(r)
+                                 for r in result.reasons),
     }
 
 
