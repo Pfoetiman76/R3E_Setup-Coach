@@ -1,11 +1,10 @@
-successfully downloaded text file (SHA: 6f454c74ad4f2f20a1810ef6d84c1c98693d1ade)
 import os
 import sys
 import threading
 from pathlib import Path
 
-from PySide6.QtCore import QObject, Qt, QTimer, Signal
-from PySide6.QtGui import QColor, QIcon
+from PySide6.QtCore import QObject, Qt, QTimer, QUrl, Signal
+from PySide6.QtGui import QColor, QDesktopServices, QIcon
 from PySide6.QtWidgets import (QApplication, QCheckBox, QFileDialog, QGridLayout,
                                QGroupBox, QHBoxLayout, QLabel, QLineEdit,
                                QMainWindow, QPlainTextEdit, QPushButton,
@@ -34,6 +33,7 @@ from .strategy import LiveStrategy, handoff_dict
 LABELS = {
     "de": {
         "title": "R3E Setup-Coach",
+        "donate": "Spende ☕",
         "tab_record": "1) Aufzeichnen (RaceRoom)",
         "tab_analyze": "2) Telemetrie analysieren",
         "tab_setups": "3) Setups",
@@ -106,6 +106,7 @@ LABELS = {
     },
     "en": {
         "title": "R3E Setup Coach",
+        "donate": "Donate ☕",
         "tab_record": "1) Record (RaceRoom)",
         "tab_analyze": "2) Analyze telemetry",
         "tab_setups": "3) Setups",
@@ -254,6 +255,10 @@ class CoachGui(QMainWindow):
         self.update_btn.setEnabled(False)
         self.update_btn.clicked.connect(self.install_update)
         self.statusBar().addPermanentWidget(self.update_btn)
+
+        donate_btn = QPushButton(self.t["donate"])
+        donate_btn.clicked.connect(self._open_donation)
+        self.statusBar().addPermanentWidget(donate_btn)
 
         self.rec_poll = QTimer(self)
         self.rec_poll.setInterval(500)
@@ -806,6 +811,9 @@ class CoachGui(QMainWindow):
             self._show(self.t["update_check_failed"].format(version=__version__))
         else:
             self._show(self.t["update_current"].format(version=__version__))
+
+    def _open_donation(self):
+        QDesktopServices.openUrl(QUrl("https://www.paypal.me/MWijnandts"))
 
     def install_update(self):
         if self.update_info is None:
