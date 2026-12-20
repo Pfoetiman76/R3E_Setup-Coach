@@ -91,7 +91,9 @@ def test_bottoming_advice_uses_both_ride_heights():
 def _write_understeer_log(tmp_path, name="log.coachlog"):
     rows = [[i * 0.02, 95.0, 150.0 + i, 0.5, 0.0, 16.0, 1.2, 0.0,
              20.0, 20.0, 20.0, 20.0, 98.0, 98.0, 80.0, 80.0,
-             None, None, None, None, 300.0, 300.0, 280.0, 280.0]
+             None, None, None, None, 300.0, 300.0, 280.0, 280.0,
+             10.0 + i, 1.0, -50.0, 0.0, 1.2, -0.1, 5.0 * i, 1, 50.0, 110.0, 2.0,
+             0.95, 0.95, 0.93, 0.93, 0.96, 0.96, 0.94, 0.94, 4200.0]
             for i in range(30)]
     f = tmp_path / name
     write_log(f, {"track": "Sachsenring", "layout": "Sachsenring",
@@ -140,3 +142,34 @@ def test_cli_advice_in_json_output(capsys, tmp_path):
     press = [a for a in payload["advice"] if a["field"] == "pressure_front"]
     assert press and press[0]["current"] == 1.6
     assert payload["findings"][0].get("data", {}) != {}
+
+
+def test_advice_deduplicates_same_setup_field():
+    # 1.1.0.3: Band-Findings desselben Signals duermen nicht doppelt raten
+    f1 = Finding("balance_understeer", "handling", "medium",
+                 {"de": "Langsamkurven: Untersteuern", "en": "slow: US"},
+                 data={"band": "slow"})
+    f2 = Finding("balance_understeer", "handling", "medium",
+                 {"de": "Mittelkurven: Untersteuern", "en": "mid: US"},
+                 data={"band": "mid"})
+    f3 = Finding("balance_oversteer", "handling", "medium",
+                 {"de": "Langsamkurven: Übersteuern", "en": "slow: OS"},
+                 data={"band": "slow"})
+    f4 = Finding("balance_oversteer", "handling", "medium",
+                 {"de": "Mittelkurven: Übersteuern", "en": "mid: OS"},
+                 data={"band": "mid"})
+    advice = build_advice([f1, f2, f3, f4])
+    fields = [a["field"] for a in advice]
+    assert fields.count("arb_front") == 1
+    assert fields.count("arb_rear") == 1
+
+
+def test_advice_deduplicates_free_text_items():
+    # 1.1.0.3: Hinweise ohne Feld werden ueber den Wortlaut entdoppelt
+    t = {"de": "Reifendruck auf der heißeren Seite (links) um 0,1 bar senken — "
+               "die Strecke belastet diese Seite stärker.",
+         "en": "x"}
+    f1 = Finding("tyre_temp_side", "tyres", "medium", t, data={"hotter": "left"})
+    f2 = Finding("tyre_temp_side", "tyres", "medium", t, data={"hotter": "left"})
+    advice = build_advice([f1, f2])
+    assert len(advice) == 1
