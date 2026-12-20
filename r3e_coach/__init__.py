@@ -1,4 +1,4 @@
-__version__ = "1.0.0.2"
+__version__ = "1.1.0.0"
 
 from .advice import build_advice
 from .logdata import read_log, session_from_log, write_log
@@ -8,14 +8,13 @@ from .telemetry import Session
 
 __all__ = [
     "Recorder",
+    "default_recordings_dir",
+    "Session",
+    "Ctx",
+    "Finding",
+    "analyze",
+    "build_advice",
     "read_log",
     "session_from_log",
     "write_log",
-    "default_recordings_dir",
-    "Ctx",
-    "Finding",
-    "Session",
-    "analyze",
-    "build_advice",
-    "__version__",
 ]
