@@ -260,3 +260,20 @@ def test_handoff_announce_field():
     hand = handoff_dict(snap, res)
     assert hand["refuel_liters"] > 0
     assert hand["announce"] == ["Motor ausschalten"]
+
+
+def test_handoff_mandatory_pitstop_flag():
+    # 1.1.0.2: Pflichtboxenstop-Status für PitBoss im Handoff
+    live = LiveStrategy()
+    live.update(_frame(0, 30.0, (0.99,) * 4))
+    snap, res = live.update(_frame(1, 30.0, (0.99,) * 4))
+    hand = handoff_dict(snap, res)
+    assert hand["mandatory_pitstop"] is False
+
+    live2 = LiveStrategy()
+    live2.config["mandatory_pitstop"] = True
+    live2.update(_frame(0, 30.0, (0.99,) * 4))
+    snap2, res2 = live2.update(_frame(1, 30.0, (0.99,) * 4))
+    hand2 = handoff_dict(snap2, res2)
+    assert hand2["mandatory_pitstop"] is True
+    assert any("Pflichtboxenstop" in r for r in hand2["reasons"])
