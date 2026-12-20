@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.5.1.0 (20.12.2026) — VOSK-Sprachmodell direkt im Installer
+
+- Das deutsche VOSK-Modell (vosk-model-small-de-0.15, ~45 MB, Apache-2.0) wird vom Release-Workflow heruntergeladen und dem App-Ordner beigelegt — Zip-Bundle UND Installer enthalten ihn, das manuelle Herunterladen und Entpacken entfällt komplett
+- Nach der Installation liegt der Modellordner automatisch neben der Exe und die Sprachsteuerung ist sofort bereit
+- Lizenzhinweis: Modell von alphacephei.com/vosk/models, Apache-2.0
+
 ## 1.5.0.0 (20.12.2026) — Sprachmodul direkt in der Exe (VOSK + sounddevice im Build)
 
 - FIX: `pip install vosk sounddevice` hilft bei der installierten Exe nicht — die Pakete müssen in den Build. `vosk` + `sounddevice` sind jetzt Teil des Build-Extras (`pip install .[exe]`) und PyInstaller packt beide mit (`--collect-all vosk --collect-all sounddevice`), damit libvosk und PortAudio in der onedir-Exe landen
