@@ -125,10 +125,17 @@ STATE_WORDS = {
 }
 
 
-def _pressure_window_advice(rule, severity, state, tires):
+def _pressure_window_advice(rule, severity, state, tires, axle=None):
     words = STATE_WORDS.get(state, STATE_WORDS["hot"])
     out = []
-    for field in ("pressure_front", "pressure_rear"):
+    # 1.1.0.1: Fenster-Finding ist achsenspezifisch -> nur diese Achse raten
+    if axle == "front":
+        fields = ("pressure_front",)
+    elif axle == "rear":
+        fields = ("pressure_rear",)
+    else:
+        fields = ("pressure_front", "pressure_rear")
+    for field in fields:
         current = _num((tires or {}).get(field))
         delta = +0.1 if state == "cold" else -0.1
         if current is not None:
@@ -264,7 +271,8 @@ def build_advice(findings, chassis=None, tires=None):
                               "en": f"Lower tyre pressure on the hotter side ({hot_en}) by 0.1 bar — "
                                     f"the track loads that side more."}))
         elif rule == "tyre_temp_window":
-            out.extend(_pressure_window_advice(rule, sev, data.get("state", "hot"), tires))
+            out.extend(_pressure_window_advice(rule, sev, data.get("state", "hot"), tires,
+                                               data.get("axle")))
         elif rule == "bottoming":
             for field in ("ride_height_front", "ride_height_rear"):
                 out.append(_step_advice(rule, sev, field, +1, "höher", "higher",

@@ -63,10 +63,10 @@ def rule_tyre_temps(session, ctx):
     if front - rear > 5:
         out.append(Finding(
             "tyre_temp_balance", "tyres", "high",
-            {"de": f"Vorderreifen deutlich heißer als Hinterreifen (vorne {front:.1f} °C, hinten {rear:.1f} °C) — zu viel Grip vorne / Schlupf hinten.",
-             "en": f"Front tyres much hotter than rears (front {front:.1f} °C, rear {rear:.1f} °C) — too much front grip / rear slip."},
-            [{"de": "Frontflügel eine Stufe zurück oder Heckflügel eine Stufe hoch (R3E-Menü: Aero).",
-              "en": "Lower front wing one step or raise rear wing one step (R3E menu: Aero)."},
+            {"de": f"Vorderreifen deutlich heißer als Hinterreifen (vorne {front:.1f} °C, hinten {rear:.1f} °C) — die Vorderachse leistet deutlich mehr Arbeit (Traktion, Bremsen, Lenken; bei Fronttrieblern normal, sonst Front entlasten).",
+             "en": f"Front tyres much hotter than rears (front {front:.1f} °C, rear {rear:.1f} °C) — the front axle is doing far more work (traction, braking, steering; normal for FWD, otherwise unload the front)."},
+            [{"de": "Stabi vorne eine Stufe weicher und/oder Bremsbalance 1–2 % nach hinten (R3E-Menü: Fahrwerk/Bremsen).",
+              "en": "Soften the front anti-roll bar one step and/or move brake balance 1–2 % rearward (R3E menu: Suspension/Brakes)."},
              {"de": "Reifendruck vorne um 0,1 bar senken.",
               "en": "Lower front tyre pressure by 0.1 bar."}],
             data={"direction": "front_hot", "front": round(front, 1), "rear": round(rear, 1)}))
@@ -75,8 +75,8 @@ def rule_tyre_temps(session, ctx):
             "tyre_temp_balance", "tyres", "high",
             {"de": f"Hinterreifen deutlich heißer als Vorderreifen (hinten {rear:.1f} °C, vorne {front:.1f} °C) — Heck rutscht / zu wenig Heck-Abstützung.",
              "en": f"Rear tyres much hotter than fronts (rear {rear:.1f} °C, front {front:.1f} °C) — rear sliding / not enough rear support."},
-            [{"de": "Heckflügel eine Stufe hoch oder Frontflügel eine Stufe zurück (R3E-Menü: Aero).",
-              "en": "Raise rear wing one step or lower front wing one step (R3E menu: Aero)."},
+            [{"de": "Stabi hinten eine Stufe weicher (R3E-Menü: Fahrwerk).",
+              "en": "Soften the rear anti-roll bar one step (R3E menu: Suspension)."},
              {"de": "Reifendruck hinten um 0,1 bar senken.",
               "en": "Lower rear tyre pressure by 0.1 bar."}],
             data={"direction": "rear_hot", "front": round(front, 1), "rear": round(rear, 1)}))
@@ -91,24 +91,41 @@ def rule_tyre_temps(session, ctx):
               "en": f"Lower pressure on the hotter side ({hot_en}) by 0.1 bar."}],
             data={"hotter": "left" if left > right else "right",
                   "left": round(left, 1), "right": round(right, 1)}))
-    if overall < TYRE_IDEAL[0]:
+    # 1.1.0.1: Temperaturfenster je Achse, nur über die letzten 30 % der
+    # Session. Der frühere Gesamt-Ø über die ganze Session verfälschte das
+    # Bild: Warmfahr-/Ausrollrunden und die kältere andere Achse (bei
+    # Fronttrieblern fast immer das Heck) zogen den Ø nach unten, während
+    # die arbeitende Achse real am Fensterrand lag — und die Druck-Advice
+    # ("rundum erhöhen") widersprach der Achs-Balance-Advice ("vorne senken").
+    n = len(mask)
+    tail_from = int(n * 0.7)
+    for axle, a_l, a_r, lbl_de, lbl_en in (
+            ("front", "fl", "fr", "Vorderachse", "front axle"),
+            ("rear", "rl", "rr", "Hinterachse", "rear axle")):
+        col_l = session.col(f"tyre_temp_{a_l}")
+        col_r = session.col(f"tyre_temp_{a_r}")
+        sel = [(col_l[i] + col_r[i]) / 2 for i in range(tail_from, n)
+               if mask[i] and col_l[i] is not None and col_r[i] is not None]
+        if len(sel) < 20:
+            continue
+        axle_avg = sum(sel) / len(sel)
+        if axle_avg < TYRE_IDEAL[0]:
+            state = "cold"
+            change_de = "erhöhen"
+            change_en = "raise"
+        elif axle_avg > TYRE_IDEAL[1]:
+            state = "hot"
+            change_de = "senken"
+            change_en = "lower"
+        else:
+            continue
         out.append(Finding(
             "tyre_temp_window", "tyres", "medium",
-            {"de": f"Reifen insgesamt zu kalt (Ø {overall:.1f} °C, Ziel {TYRE_IDEAL[0]:.0f}–{TYRE_IDEAL[1]:.0f} °C).",
-             "en": f"Tyres too cold overall (avg {overall:.1f} °C, target {TYRE_IDEAL[0]:.0f}–{TYRE_IDEAL[1]:.0f} °C)."},
-            [{"de": "Reifendruck rundum um 0,1 bar erhöhen.",
-              "en": "Raise tyre pressure all round by 0.1 bar."},
-             {"de": "Negativen Sturz leicht erhöhen (R3E-Menü: Fahrwerk).",
-              "en": "Increase negative camber slightly (R3E menu: Suspension)."}],
-            data={"state": "cold", "overall": round(overall, 1)}))
-    elif overall > TYRE_IDEAL[1]:
-        out.append(Finding(
-            "tyre_temp_window", "tyres", "medium",
-            {"de": f"Reifen insgesamt zu heiß (Ø {overall:.1f} °C, Ziel {TYRE_IDEAL[0]:.0f}–{TYRE_IDEAL[1]:.0f} °C).",
-             "en": f"Tyres too hot overall (avg {overall:.1f} °C, target {TYRE_IDEAL[0]:.0f}–{TYRE_IDEAL[1]:.0f} °C)."},
-            [{"de": "Reifendruck rundum um 0,1 bar senken.",
-              "en": "Lower tyre pressure all round by 0.1 bar."}],
-            data={"state": "hot", "overall": round(overall, 1)}))
+            {"de": f"{lbl_de} zu {'kalt' if state == 'cold' else 'heiß'} (Ø {axle_avg:.1f} °C in den letzten Runden, Ziel {TYRE_IDEAL[0]:.0f}–{TYRE_IDEAL[1]:.0f} °C).",
+             "en": f"{lbl_en} too {'cold' if state == 'cold' else 'hot'} (avg {axle_avg:.1f} °C over the last laps, target {TYRE_IDEAL[0]:.0f}–{TYRE_IDEAL[1]:.0f} °C)."},
+            [{"de": f"Reifendruck {axle} um 0,1 bar {change_de}.",
+              "en": f"{change_en.capitalize()} {axle} tyre pressure by 0.1 bar."}],
+            data={"axle": axle, "state": state, "avg": round(axle_avg, 1)}))
     return out
 
 
@@ -254,13 +271,31 @@ def rule_consistency(session, ctx):
     out = []
     if not session.has("lap_time"):
         return out
+    lap_time = session.col("lap_time")
+    lap_no = session.col("lap_no") if session.has("lap_no") else None
+    dist = session.col("lap_distance") if session.has("lap_distance") else None
     laps = []
-    prev = None
-    for v in session.col("lap_time"):
-        if v is not None and v > 10 and v != prev:
-            laps.append(v)
-        if v is not None:
-            prev = v
+    if lap_no is not None and dist is not None:
+        # 1.1.0.1: nur vollständige Runden werten — lap_time direkt vor
+        # einem lap_no-Wechsel. Fenster-Artefakte (Reset mitten in der
+        # Runde, Standstart-Reste, Werte um 10 s) fallen so raus.
+        n = min(len(lap_time), len(lap_no), len(dist))
+        for i in range(n - 1):
+            v = lap_time[i]
+            if (v is not None and v > 30
+                    and lap_no[i] is not None and lap_no[i + 1] is not None
+                    and lap_no[i + 1] > lap_no[i]
+                    and dist[i] is not None and dist[i] > 500
+                    and (not laps or abs(laps[-1] - v) > 1e-6)):
+                laps.append(v)
+    if len(laps) < 3:
+        # Fallback für alte Logs ohne lap_no/lap_distance
+        prev = None
+        for v in lap_time:
+            if v is not None and v > 30 and v != prev:
+                laps.append(v)
+            if v is not None:
+                prev = v
     if len(laps) < 3:
         return out
     best = min(laps)
