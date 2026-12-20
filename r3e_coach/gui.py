@@ -3,13 +3,14 @@ import sys
 import threading
 from pathlib import Path
 
-from PySide6.QtCore import QObject, Qt, QTimer, QUrl, Signal
-from PySide6.QtGui import QColor, QDesktopServices, QIcon
-from PySide6.QtWidgets import (QApplication, QCheckBox, QFileDialog, QGridLayout,
-                               QGroupBox, QHBoxLayout, QLabel, QLineEdit,
-                               QMainWindow, QPlainTextEdit, QPushButton,
-                               QTableWidget, QTableWidgetItem, QTabWidget,
-                               QVBoxLayout, QWidget)
+from PySide6.QtCore import QObject, Qt, QTimer, Signal
+from PySide6.QtGui import QColor, QIcon, QPainter, QPen
+from PySide6.QtWidgets import (QApplication, QCheckBox, QComboBox,
+                               QFileDialog, QGridLayout, QGroupBox,
+                               QHBoxLayout, QLabel, QLineEdit, QMainWindow,
+                               QPlainTextEdit, QPushButton, QTableWidget,
+                               QTableWidgetItem, QTabWidget, QVBoxLayout,
+                               QWidget)
 
 from . import __version__
 from .advice import build_advice
@@ -25,6 +26,7 @@ from .rules import Ctx, analyze
 from .store import (add_analysis, default_store_path, ensure_entry, entry_key,
                     get_entry, list_keys, load, save, upsert_values)
 from .theme import apply_theme
+from .viewer import ViewerData
 from .updater import _start_swap, check_for_update, prepare_update
 from .r3e_shared import R3EMemory
 from .strategy import DEFAULT_CONFIG as STRATEGY_DEFAULTS
@@ -33,7 +35,6 @@ from .strategy import LiveStrategy, handoff_dict
 LABELS = {
     "de": {
         "title": "R3E Setup-Coach",
-        "donate": "Spende ☕",
         "tab_record": "1) Aufzeichnen (RaceRoom)",
         "tab_analyze": "2) Telemetrie analysieren",
         "tab_setups": "3) Setups",
@@ -103,10 +104,22 @@ LABELS = {
         "update_restart": "Update installiert — App startet neu …",
         "update_error": "Update fehlgeschlagen: {err}",
         "update_no_exe": "Kein Exe-Modus (aus Quelle gestartet) — Update bitte manuell ausführen.",
+        "tab_viewer": "5) Viewer (Karte & Graph)",
+        "view_group": "Telemetrie-Viewer (P1.1)",
+        "view_log": "Aufzeichnung (.coachlog):",
+        "view_load": "Laden",
+        "view_lap": "Runde:",
+        "view_best": "Referenz (Runde B): schnellste gültige Runde",
+        "view_best_none": "Referenz: keine gültige Runde in dieser Aufzeichnung",
+        "view_need": "Bitte eine .coachlog-Aufzeichnung mit Positionsdaten laden (44-Spalten-Format ab 1.0.0).",
+        "view_loaded": "Geladen: {track} — {vehicle} ({laps} Runden, {samples} Samples)",
+        "view_marker": "Runde {lap} · {time:.1f} s · {dist:.0f} m · {speed:.0f} km/h",
+        "view_lap_line": "Runde {lap} ({time:.2f} s){extra}",
+        "view_invalid": " — ungültig",
+        "view_hint": "Karte oder Graph anklicken: Marker springt synchron. Referenzrunde (orange) = schnellste gültige Runde.",
     },
     "en": {
         "title": "R3E Setup Coach",
-        "donate": "Donate ☕",
         "tab_record": "1) Record (RaceRoom)",
         "tab_analyze": "2) Analyze telemetry",
         "tab_setups": "3) Setups",
@@ -176,6 +189,19 @@ LABELS = {
         "update_restart": "Update installed — restarting app …",
         "update_error": "Update failed: {err}",
         "update_no_exe": "Not running as exe (started from source) — please update manually.",
+        "tab_viewer": "5) Viewer (map & graph)",
+        "view_group": "Telemetry viewer (P1.1)",
+        "view_log": "Recording (.coachlog):",
+        "view_load": "Load",
+        "view_lap": "Lap:",
+        "view_best": "Reference (lap B): fastest valid lap",
+        "view_best_none": "Reference: no valid lap in this recording",
+        "view_need": "Please load a .coachlog recording with position data (44-column format since 1.0.0).",
+        "view_loaded": "Loaded: {track} — {vehicle} ({laps} laps, {samples} samples)",
+        "view_marker": "Lap {lap} · {time:.1f} s · {dist:.0f} m · {speed:.0f} km/h",
+        "view_lap_line": "Lap {lap} ({time:.2f} s){extra}",
+        "view_invalid": " — invalid",
+        "view_hint": "Click map or graph: marker moves in sync. Reference lap (orange) = fastest valid lap.",
     },
 }
 
@@ -226,6 +252,181 @@ class _UpdateSignals(QObject):
     failed = Signal(str)  # Fehlermeldung
 
 
+# ---------- Viewer P1.1 (1.2.0): Karte + Speed-Graph mit Klick-Sync ----------
+
+VIEW_MARGIN = 24
+COL_TRACE = QColor(110, 110, 110)
+COL_REF = QColor(255, 140, 0)      # Runde B: schnellste gültige Runde (orange)
+COL_LAP = QColor(0, 190, 255)     # Runde A: gewählte Runde
+COL_MARK = QColor(255, 70, 70)
+
+
+class _TrackMap(QWidget):
+    """Streckenkarte aus pos_x/pos_z: blasse Session-Spur, Referenz- und
+    gewählte Runde, Marker; Klick wählt das nächste Sample."""
+
+    def __init__(self, win, parent=None):
+        super().__init__(parent)
+        self.win = win
+        self.setMinimumSize(280, 280)
+
+    def _transform(self, data, w, h):
+        minx, maxx, minz, maxz = data.bounds
+        span = max(maxx - minx, maxz - minz, 1.0)
+        scale = max(min(w, h) - 2 * VIEW_MARGIN, 10)
+        def tx(x):
+            return VIEW_MARGIN + (x - minx) / span * scale + (w - scale) / 2
+        def tz(z):
+            return VIEW_MARGIN + (maxz - z) / span * scale + (h - scale) / 2
+        return tx, tz, span, scale
+
+    def paintEvent(self, event):
+        data = self.win.viewer_data
+        painter = QPainter(self)
+        painter.fillRect(self.rect(), self.palette().base())
+        if data is None:
+            painter.end()
+            return
+        w, h = self.width(), self.height()
+        tx, tz, _, _ = self._transform(data, w, h)
+
+        def stroke(color, width, points):
+            pen = QPen(color)
+            pen.setWidthF(width)
+            painter.setPen(pen)
+            prev = None
+            for pt in points:
+                if pt is None:
+                    prev = None
+                    continue
+                p = (tx(pt[0]), tz(pt[1]))
+                if prev is not None:
+                    painter.drawLine(int(prev[0]), int(prev[1]), int(p[0]), int(p[1]))
+                prev = p
+
+        stroke(COL_TRACE, 1.0, data.trace)
+        best = self.win.viewer_best
+        if best is not None:
+            stroke(COL_REF, 1.4, [(data.x[i], data.z[i]) for i in range(best.start, best.end)])
+        lap = self.win.viewer_lap
+        if lap is not None and lap is not best:
+            stroke(COL_LAP, 1.8, [(data.x[i], data.z[i]) for i in range(lap.start, lap.end)])
+        idx = self.win.viewer_index
+        if idx is not None and idx < data.n:
+            x, z = data.x[idx], data.z[idx]
+            if x == x and z == z:
+                pen = QPen(COL_MARK)
+                pen.setWidthF(2.2)
+                painter.setPen(pen)
+                painter.drawEllipse(int(tx(x)) - 5, int(tz(z)) - 5, 10, 10)
+        painter.end()
+
+    def mousePressEvent(self, event):
+        data = self.win.viewer_data
+        lap = self.win.viewer_lap
+        if data is None or lap is None:
+            return
+        w, h = self.width(), self.height()
+        _, _, span, scale = self._transform(data, w, h)
+        minx, maxx, minz, maxz = data.bounds
+        def wx(px):
+            return minx + (px - VIEW_MARGIN - (w - scale) / 2) / scale * span
+        def wz(pz):
+            return maxz - (pz - VIEW_MARGIN - (h - scale) / 2) / scale * span
+        pos = event.position()
+        idx = data.nearest_index_on_lap(lap, wx(pos.x()), wz(pos.y()))
+        if idx is not None:
+            self.win._viewer_set_index(idx)
+
+
+class _SpeedGraph(QWidget):
+    """Speed über lap_distance der gewählten Runde; Klick wählt Sample."""
+
+    def __init__(self, win, parent=None):
+        super().__init__(parent)
+        self.win = win
+        self.setMinimumSize(280, 200)
+
+    def _axes(self, data, lap, w, h):
+        dmax = max((v for v in data.dist[lap.start:lap.end] if v == v), default=1.0)
+        smax = max((v for v in data.spd[lap.start:lap.end] if v == v), default=1.0)
+        dmax = max(dmax, 1.0)
+        smax = max(smax * 1.05, 1.0)
+        left, bottom = 42, 24
+        gx, gy = w - 12, h - bottom
+        def px(d):
+            return left + d / dmax * (gx - left)
+        def py(s):
+            return gy - s / smax * (gy - 12)
+        return px, py, dmax, smax, left, gx, gy
+
+    def paintEvent(self, event):
+        data = self.win.viewer_data
+        painter = QPainter(self)
+        painter.fillRect(self.rect(), self.palette().base())
+        if data is None:
+            painter.end()
+            return
+        lap = self.win.viewer_lap
+        if lap is None:
+            painter.end()
+            return
+        w, h = self.width(), self.height()
+        px, py, dmax, smax, left, gx, gy = self._axes(data, lap, w, h)
+        # Gitter + Achsenbeschriftung
+        pen = QPen(self.palette().text().color())
+        pen.setWidthF(0.6)
+        painter.setPen(pen)
+        for frac in (0.0, 0.25, 0.5, 0.75, 1.0):
+            y = py(smax * frac)
+            painter.drawLine(int(left), int(y), int(gx), int(y))
+            painter.drawText(2, int(y) + 4, str(int(smax * frac)))
+        for frac in (0.0, 0.5, 1.0):
+            x = px(dmax * frac)
+            painter.drawText(int(x) - 14, h - 8, f"{int(dmax * frac)}m")
+        # Speed-Kurve
+        pen = QPen(COL_LAP)
+        pen.setWidthF(1.6)
+        painter.setPen(pen)
+        prev = None
+        for i in range(lap.start, lap.end):
+            d, s = data.dist[i], data.spd[i]
+            if d != d or s != s:
+                prev = None
+                continue
+            p = (px(d), py(s))
+            if prev is not None:
+                painter.drawLine(int(prev[0]), int(prev[1]), int(p[0]), int(p[1]))
+            prev = p
+        # Marker (Klick-Sync)
+        idx = self.win.viewer_index
+        if idx is not None and lap.start <= idx < lap.end:
+            d, s = data.dist[idx], data.spd[idx]
+            if d == d and s == s:
+                pen = QPen(COL_MARK)
+                pen.setWidthF(1.6)
+                painter.setPen(pen)
+                painter.drawLine(int(px(d)), 12, int(px(d)), int(gy))
+                painter.drawEllipse(int(px(d)) - 4, int(py(s)) - 4, 8, 8)
+        painter.drawText(2, 12, "km/h")
+        painter.end()
+
+    def mousePressEvent(self, event):
+        data = self.win.viewer_data
+        lap = self.win.viewer_lap
+        if data is None or lap is None:
+            return
+        w, h = self.width(), self.height()
+        _, _, dmax, _, left, gx, _ = self._axes(data, lap, w, h)
+        px = event.position().x()
+        if px < left or px > gx:
+            return
+        dist = (px - left) / (gx - left) * dmax
+        idx = data.index_at_distance(lap, dist)
+        if idx is not None:
+            self.win._viewer_set_index(idx)
+
+
 class CoachGui(QMainWindow):
     def __init__(self, lang="de"):
         super().__init__()
@@ -239,7 +440,7 @@ class CoachGui(QMainWindow):
         self._update_signals = _UpdateSignals()
         self._update_signals.done.connect(self._on_update_done)
         self._update_signals.failed.connect(self._on_update_error)
-        self.setWindowTitle(f"{self.t['title']} {__version__} – AI modified")
+        self.setWindowTitle(f"{self.t['title']} {__version__}")
         self.resize(880, 640)
 
         tabs = QTabWidget()
@@ -247,6 +448,7 @@ class CoachGui(QMainWindow):
         tabs.addTab(self._build_analyze_tab(), self.t["tab_analyze"])
         tabs.addTab(self._build_setups_tab(), self.t["tab_setups"])
         tabs.addTab(self._build_pitstop_tab(), self.t["tab_pitstop"])
+        tabs.addTab(self._build_viewer_tab(), self.t["tab_viewer"])
         self.setCentralWidget(tabs)
 
         self.status_label = QLabel(self.t["ready"])
@@ -255,10 +457,6 @@ class CoachGui(QMainWindow):
         self.update_btn.setEnabled(False)
         self.update_btn.clicked.connect(self.install_update)
         self.statusBar().addPermanentWidget(self.update_btn)
-
-        donate_btn = QPushButton(self.t["donate"])
-        donate_btn.clicked.connect(self._open_donation)
-        self.statusBar().addPermanentWidget(donate_btn)
 
         self.rec_poll = QTimer(self)
         self.rec_poll.setInterval(500)
@@ -275,6 +473,11 @@ class CoachGui(QMainWindow):
         self.str_poll.setInterval(1000)
         self.str_poll.timeout.connect(self._poll_strategy)
         self.str_poll.start()
+        # 1.2.0 (Viewer P1.1): Karte + Speed-Graph mit Klick-Sync
+        self.viewer_data = None
+        self.viewer_lap = None
+        self.viewer_best = None
+        self.viewer_index = None
 
     # ---------- Oberfläche ----------
 
@@ -419,6 +622,120 @@ class CoachGui(QMainWindow):
         lay.addWidget(box)
         lay.addStretch(1)
         return page
+
+    # ---------- Viewer P1.1 (1.2.0) ----------
+
+    def _build_viewer_tab(self):
+        box = QGroupBox(self.t["view_group"])
+        grid = QGridLayout(box)
+        grid.addWidget(QLabel(self.t["view_log"]), 0, 0)
+        self.viewer_log_edit = QLineEdit()
+        rec_dir = self.config.get("recordings_dir") or default_recordings_dir()
+        self.viewer_log_edit.setText(rec_dir if os.path.isdir(rec_dir) else "")
+        grid.addWidget(self.viewer_log_edit, 0, 1)
+        browse = QPushButton(self.t["browse"])
+        browse.clicked.connect(self.viewer_browse)
+        grid.addWidget(browse, 0, 2)
+        load = QPushButton(self.t["view_load"])
+        load.clicked.connect(self.viewer_load_log)
+        grid.addWidget(load, 0, 3)
+        grid.addWidget(QLabel(self.t["view_lap"]), 1, 0)
+        self.viewer_lap_combo = QComboBox()
+        self.viewer_lap_combo.currentIndexChanged.connect(self.viewer_select_lap)
+        grid.addWidget(self.viewer_lap_combo, 1, 1)
+        self.viewer_best_label = QLabel("-")
+        grid.addWidget(self.viewer_best_label, 1, 2, 1, 2)
+        self.viewer_marker_label = QLabel(self.t["view_need"])
+        self.viewer_marker_label.setWordWrap(True)
+        grid.addWidget(self.viewer_marker_label, 2, 0, 1, 4)
+        hint = QLabel(self.t["view_hint"])
+        hint.setWordWrap(True)
+        grid.addWidget(hint, 3, 0, 1, 4)
+        row = QHBoxLayout()
+        self.view_map = _TrackMap(self)
+        self.view_graph = _SpeedGraph(self)
+        row.addWidget(self.view_map, 1)
+        row.addWidget(self.view_graph, 1)
+        inner = QWidget()
+        inner.setLayout(row)
+        grid.addWidget(inner, 4, 0, 1, 4)
+        page = QWidget()
+        lay = QVBoxLayout(page)
+        lay.addWidget(box)
+        lay.setStretchFactor(box, 1)
+        return page
+
+    def viewer_browse(self):
+        start = self.viewer_log_edit.text().strip() or str(Path.home())
+        path, _ = QFileDialog.getOpenFileName(
+            self, self.t["view_load"], start, "Coachlog (*.coachlog);;Alle Dateien (*.*)")
+        if path:
+            self.viewer_log_edit.setText(path)
+            self.viewer_load_log()
+
+    def viewer_load_log(self):
+        path = self.viewer_log_edit.text().strip()
+        if not path:
+            self.viewer_marker_label.setText(self.t["view_need"])
+            return
+        try:
+            data = ViewerData(path)
+        except (OSError, ValueError) as exc:
+            self.viewer_data = None
+            self.viewer_lap = None
+            self.viewer_best = None
+            self.viewer_index = None
+            self.viewer_marker_label.setText(str(exc))
+            self.viewer_lap_combo.clear()
+            self.view_map.update()
+            self.view_graph.update()
+            return
+        self.viewer_data = data
+        self.viewer_best = data.fastest
+        combo = self.viewer_lap_combo
+        combo.blockSignals(True)
+        combo.clear()
+        for lap in data.laps:
+            extra = "" if lap.valid else self.t["view_invalid"]
+            combo.addItem(self.t["view_lap_line"].format(
+                lap=lap.lap_no if lap.lap_no is not None else "?",
+                time=lap.lap_time, extra=extra))
+            combo.setItemData(combo.count() - 1, data.laps.index(lap), Qt.UserRole)
+        combo.blockSignals(False)
+        if data.fastest is not None:
+            combo.setCurrentIndex(data.laps.index(data.fastest))
+            self.viewer_best_label.setText(self.t["view_best"])
+        else:
+            self.viewer_best_label.setText(self.t["view_best_none"])
+        self.viewer_marker_label.setText(self.t["view_loaded"].format(
+            track=data.meta.get("track", "?"), vehicle=data.meta.get("vehicle", "?"),
+            laps=len(data.laps), samples=data.n))
+
+    def viewer_select_lap(self, index):
+        if self.viewer_data is None or index < 0:
+            return
+        pos = self.viewer_lap_combo.itemData(index)
+        if pos is None or not (0 <= pos < len(self.viewer_data.laps)):
+            return
+        self.viewer_lap = self.viewer_data.laps[pos]
+        self.viewer_index = None
+        self.view_map.update()
+        self.view_graph.update()
+
+    def _viewer_set_index(self, idx):
+        """Klick-Sync: Karte/Graph setzen denselben Marker."""
+        if self.viewer_data is None or idx is None:
+            return
+        self.viewer_index = idx
+        info = self.viewer_data.sample_info(idx)
+        if info and self.viewer_lap is not None:
+            lap_no, t, dist, speed = info
+            self.viewer_marker_label.setText(self.t["view_marker"].format(
+                lap=self.viewer_lap.lap_no if self.viewer_lap.lap_no is not None else "?",
+                time=self.viewer_lap.lap_time, dist=dist if dist == dist else 0.0,
+                speed=speed if speed == speed else 0.0))
+        self.view_map.update()
+        self.view_graph.update()
 
     def _poll_strategy(self):
         """1-Hz-Poll: eigener Shared-Memory-Leser + Strategie-Engine."""
@@ -811,9 +1128,6 @@ class CoachGui(QMainWindow):
             self._show(self.t["update_check_failed"].format(version=__version__))
         else:
             self._show(self.t["update_current"].format(version=__version__))
-
-    def _open_donation(self):
-        QDesktopServices.openUrl(QUrl("https://www.paypal.me/MWijnandts"))
 
     def install_update(self):
         if self.update_info is None:

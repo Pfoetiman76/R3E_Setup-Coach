@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.2.0.0 (20.12.2026) — Viewer P1.1: Streckenkarte und Speed-Graph mit Klick-Sync
+
+- NEU Reiter "5) Viewer (Karte & Graph)": lädt ein 44-Spalten-Coachlog und zeigt Streckenkarte (pos_x/pos_z) und Speed-Graph (Speed über lap_distance) nebeneinander — Karte oder Graph anklicken setzt denselben Marker synchron in beiden Ansichten (Klick-Sync, P1.1 der Viewer-Roadmap)
+- NEU `r3e_coach/viewer.py` (Qt-frei): Runden-Segmentierung mit Gültigkeitsregel — nur Runden mit lap_distance-Reset an der Ziellinie (Start ≤ 50 m) und voller Distanz werden bewertet; Standstart-Fenster-Artefakte (Start bei 322 m) und am Datenende abgeschnittene letzte Runden sind ungültig
+- Rundenauswahl wie im Viewer-Design festgelegt: Runde A per Dropdown (jede Runde, ungültige markiert), Referenzrunde B = automatisch die schnellste gültige Runde der Session (orange eingezeichnet); Vorauswahl ist die Referenzrunde
+- Rundenzeit bevorzugt aus dem lap_time-Kanal am Rundenende, Fallback Zeitdifferenz über die Runde (10 % Toleranz)
+- Alte 24-Spalten-Logs ohne Positionsdaten werden mit klarer Meldung abgelehnt
+- 10 neue Tests (test_viewer.py); Echtdaten-Verifikation an der Nürburgring-Clio-Session (R4 ungültig per Standstart, R5 101,75 s als gültige Referenz, abgeschnittene letzte Runde wird korrekt verworfen)
+
+
 ## 1.1.0.3 (20.12.2026) — Stabi-Redundanz in den priorisierten Schritten behoben
 
 - FIX Redundanz in "Empfohlene nächste Schritte": Band-Findings desselben Signals (z. B. Untersteuern in Langsam- UND Mittelkurven) mappten auf dieselbe Änderung, sodass "Stabi vorne eine Stufe weicher" (und ebenso "Stabi hinten weicher") mehrfach in der Liste stand (Live-Beispiel Clio-Session: doppelt arb_front, doppelt arb_rear). `build_advice()` entdoppelt jetzt: Jedes Setup-Feld (Stabi, Flügel, Druck Achse, Bremsbalance, Fahrhöhe, Sturz) erscheint genau einmal — die erste, d. h. wichtigste Nennung gewinnt; widersprüchliche Zweit-Empfehlungen am selben Feld entfallen damit ebenfalls. Freitext-Hinweise ohne Feld (Druck je Seite) werden über den Wortlaut entdoppelt. Die Fundstellen selbst bleiben unverändert alle sichtbar, nur die Schrittliste ist sauber
