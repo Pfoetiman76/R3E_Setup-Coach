@@ -1,3 +1,4 @@
+successfully downloaded text file (SHA: 6f454c74ad4f2f20a1810ef6d84c1c98693d1ade)
 import os
 import sys
 import threading
@@ -237,7 +238,7 @@ class CoachGui(QMainWindow):
         self._update_signals = _UpdateSignals()
         self._update_signals.done.connect(self._on_update_done)
         self._update_signals.failed.connect(self._on_update_error)
-        self.setWindowTitle(f"{self.t['title']} {__version__}")
+        self.setWindowTitle(f"{self.t['title']} {__version__} – AI modified")
         self.resize(880, 640)
 
         tabs = QTabWidget()
