@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.8.0.0 (21.12.2026) — 3-Stufen-Modell: Auto → Klasse → sicherer Fallback
+
+- NEU Fahrzeugklassen-Eintrag GT3/GTR3 aus Setup-Screenshots (Ford Mustang GT3 EVO DTM): Stabi, Sturz, Reifendruck, Bremsbalance, Bodenfreiheit vorn/hinten, Heckflügel und Elektronik (TC/ABS) einstellbar — KEIN Frontflügel (Feld wird gefiltert)
+- NEU Klassen-Eintrag STCC/Super Touring: alles einstellbar, keine Filterung (Marcels Angabe)
+- NEU universeller Fallback für unbekannte Autos: nur noch Sturz und Reifendruck (bei praktisch jedem R3E-Auto einstellbar) — der Coach schlägt nie Parameter vor, die das Auto nicht hat
+- Recherche-Ergebnis eingebaut: Die einstellbaren Setup-Optionen sind in keiner lesbaren Spieldatei hinterlegt (Shared Memory: keine, GameData .jca: verschlüsselt, r3e-data.json: nur Namen/IDs, gespeicherte .svm-Setups: verschlüsselt, Entropie 7,96 Bit/Byte) — die Tabelle ist damit die einzige belastbare Quelle
+
 ## 1.7.0.2 (21.12.2026) — Nur Vorschläge, die das Auto auch erlaubt
 
 - NEU Auto-spezifische Whitelist der einstellbaren Setup-Parameter (aus Marcels Clio-Setup-Screenshots): Der Coach schlägt beim Clio nur noch Stabi vorn/hinten, Sturz, Reifendruck und Bodenfreiheit hinten vor

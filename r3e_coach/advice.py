@@ -287,9 +287,11 @@ def build_advice(findings, chassis=None, tires=None, vehicle=None):
                                         "Fahrzeug schlägt auf Geraden durch",
                                         "car bottoms out on straights", chassis))
 
-    # 1.7.0.2: Auto-Filter — nur Parameter vorschlagen, die im Spiel fuer
-    # dieses Auto auch einstellbar sind (z. B. Clio: Bremsbalance FIX).
-    allowed = adjustable_fields(vehicle)
+    # 1.8.0: Auto-Filter — nur Parameter vorschlagen, die im Spiel fuer
+    # dieses Auto auch einstellbar sind (3 Stufen: Auto -> Klasse ->
+    # universeller Fallback). Ohne Fahrzeugangabe (alte Logs) keine
+    # Einschraenkung.
+    allowed = adjustable_fields(vehicle) if vehicle else None
     if allowed is not None:
         out = [a for a in out
                if not a.get("field") or a["field"] in allowed]

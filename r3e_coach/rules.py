@@ -19,14 +19,18 @@ CAR_WINDOWS = [
 ]
 FWD_HINTS = ["clio", "mx-5", "mx5", "golf", "civic", "cooper", "mini", "124"]
 
-# 1.7.0.2: Pro Auto einstellbare Setup-Parameter (R3E-Setup-Bildschirm).
+# 1.8.0: Drei-Stufen-Modell fuer einstellbare Setup-Parameter.
+# Stufe 1 (Auto), Stufe 2 (Klasse), Stufe 3 (universeller Fallback).
 # Nur diese Felder darf build_advice fuer das Auto vorschlagen; alles andere
-# (Bremsbalance, Fluegel, Federn, Daempfer ...) ist im Spiel fix und wird
-# automatisch rausgefiltert. Clio-Liste von Marcels Setup-Screenshots
-# (21.12.2026): einstellbar sind Stabi v/h, Vorspur, Sturz, Reifendruck,
-# Bodenfreiheit hinten, Bremsdruck, Hinterrad-Bremsbegrenzer, Tankinhalt,
-# Motorbremsreduktion, Differential. FIX u. a.: Bremsbalance, Federrate,
-# Daempfer, Heckfluegel, Ganguebersetzungen.
+# wird automatisch rausgefiltert. Quellen: Marcels Setup-Screenshots
+# (Clio 21.12.2026, Ford Mustang GT3 EVO DTM 21.12.2026, STCC-Angabe).
+# FIX beim Clio u. a.: Bremsbalance, Federrate, Daempfer, Heckfluegel,
+# Ganguebersetzungen. GT3: kein Frontfluegel, Gange/Achse/Drehzahl fix;
+# Elektronik (TC/ABS) komplett einstellbar. STCC: alles einstellbar.
+UNIVERSAL_FIELDS = {
+    "camber_front", "camber_rear", "pressure_front", "pressure_rear",
+}
+
 CAR_ADJUSTABLE = {
     "clio": {
         "arb_front", "arb_rear", "camber_front", "camber_rear",
@@ -34,14 +38,39 @@ CAR_ADJUSTABLE = {
     },
 }
 
+# Klassen-Eintraege: None = alles einstellbar (keine Einschraenkung).
+CLASS_ADJUSTABLE = [
+    ("super touring", None), ("stcc", None),
+    ("gt3", {
+        "arb_front", "arb_rear", "camber_front", "camber_rear",
+        "pressure_front", "pressure_rear", "brake_bias",
+        "ride_height_front", "ride_height_rear", "wing_rear",
+        "tc", "abs",
+    }),
+    ("gtr 3", {
+        "arb_front", "arb_rear", "camber_front", "camber_rear",
+        "pressure_front", "pressure_rear", "brake_bias",
+        "ride_height_front", "ride_height_rear", "wing_rear",
+        "tc", "abs",
+    }),
+]
+
 
 def adjustable_fields(vehicle):
-    """Menge erlaubter Advice-Felder fuer das Auto; None = keine Einschraenkung."""
+    """Erlaubte Advice-Felder fuer das Auto.
+
+    Reihenfolge: Auto (exakt) -> Klasse -> universeller Fallback
+    (Sturz + Reifendruck, bei praktisch jedem R3E-Auto einstellbar).
+    None = keine Einschraenkung (alles einstellbar).
+    """
     v = (vehicle or "").lower()
     for key, fields in CAR_ADJUSTABLE.items():
         if key in v:
             return fields
-    return None
+    for key, fields in CLASS_ADJUSTABLE:
+        if key in v:
+            return fields
+    return UNIVERSAL_FIELDS
 
 
 def tyre_window(vehicle):
