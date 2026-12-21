@@ -195,6 +195,8 @@ class VoiceEngine:
     def __init__(self, model_path=None, callback=None):
         self.model_path = model_path
         self.callback = callback
+        # 1.6.2.0: Eingabegeraet (Index oder None = Windows-Standard)
+        self.device = None
         self._model = None
         self._recognizer = None
         self._stream = None
@@ -231,7 +233,7 @@ class VoiceEngine:
 
             self._stream = sd.RawInputStream(
                 samplerate=self.SAMPLE_RATE, blocksize=0, dtype="int16",
-                channels=1, callback=_cb)
+                channels=1, callback=_cb, device=self.device)
             self._stream.start()
             return True
         except Exception:

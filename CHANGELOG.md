@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.6.2.0 (21.12.2026) — Audio-Diagnose: Piep/TTS sichtbar testen
+
+- NEU Button „Audio-Test" im Pitstop-Reiter: spielt den Piepston UND spricht einen TTS-Testsatz — du hörst sofort, ob beides ankommt
+- Statuszeile zeigt jetzt die TTS-Diagnose: welche Engine und wie viele Stimmen gefunden wurden (z. B. „TTS: sapi, 3 Stimmen" oder „TTS: keine Stimme gefunden")
+- Piep-Fehler werden nicht mehr still schluckt: landen sichtbar in der Statuszeile („Piep fehlgeschlagen: …")
+- Falls TTS keine Stimme findet: Meldung „TTS nicht verfügbar — keine Stimme gefunden"
+
 ## 1.6.1.0 (21.12.2026) — Piepston bei PTT + Wiederholung des Gesagten
 
 - NEU kurzer Bestätigungston (880 Hz, 90 ms) sobald Push-to-Talk startet — man hört sofort, dass die Aufnahme läuft (sounddevice, Hintergrund-Thread; Fallback: System-Beep)
