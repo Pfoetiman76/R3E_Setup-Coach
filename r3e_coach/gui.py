@@ -78,6 +78,7 @@ LABELS = {
         "voice_menu_dry": "MFD-Sequenz geplant (Trockenlauf): {n} Schritte",
         "voice_menu_on": "MFD-Sequenz ausgeführt: {n} Schritte",
         "voice_menu_err": "MFD-Fehler: {err}",
+        "pit_dry_title": "Trockenlauf-Protokoll (letzte Planung) — steht auch in r3e-coach-pitmenu-dryrun.log neben der Config:",
         "record": "Telemetrie aufzeichnen",
         "start": "Aufzeichnung starten",
         "stop": "Aufzeichnung stoppen",
@@ -184,6 +185,7 @@ LABELS = {
         "voice_menu_dry": "MFD sequence planned (dry run): {n} steps",
         "voice_menu_on": "MFD sequence executed: {n} steps",
         "voice_menu_err": "MFD error: {err}",
+        "pit_dry_title": "Dry-run protocol (last plan) — also written to r3e-coach-pitmenu-dryrun.log next to the config:",
         "record": "Record telemetry",
         "start": "Start recording",
         "stop": "Stop recording",
@@ -733,6 +735,14 @@ class CoachGui(QMainWindow):
         self.voice_last_label = QLabel(self.t["voice_none"])
         self.voice_last_label.setWordWrap(True)
         vgrid.addWidget(self.voice_last_label, 5, 0, 1, 2)
+        # 1.5.2.1: Trockenlauf-Protokoll im Reiter
+        pit_dry_title = QLabel(self.t["pit_dry_title"])
+        pit_dry_title.setWordWrap(True)
+        vgrid.addWidget(pit_dry_title, 6, 0, 1, 2)
+        self.pit_dry_log = QPlainTextEdit()
+        self.pit_dry_log.setReadOnly(True)
+        self.pit_dry_log.setMaximumHeight(160)
+        vgrid.addWidget(self.pit_dry_log, 7, 0, 1, 2)
         page = QWidget()
         lay = QVBoxLayout(page)
         lay.addWidget(box)
@@ -867,6 +877,17 @@ class CoachGui(QMainWindow):
         if dry:
             ok, steps, errors = self.pit_menu_ctrl.apply(
                 refuel_liters=liters, change_tires=change_tires)
+            lines = ["%d. %s — %s" % (i + 1, k, r)
+                     for i, (k, r) in enumerate(steps)]
+            lines += ["FEHLER: " + er for er in errors]
+            text = "\n".join(lines)
+            self.pit_dry_log.setPlainText(text)
+            try:  # 1.5.2.1: Protokoll neben die Config schreiben
+                p = Path(self._config_path or default_config_path()).parent
+                (p / "r3e-coach-pitmenu-dryrun.log").write_text(
+                    text + "\n", encoding="utf-8")
+            except Exception:
+                pass
             self._voice_answer(t["voice_menu_dry"].format(n=len(steps)))
             return
         try:
