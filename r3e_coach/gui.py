@@ -974,7 +974,29 @@ class CoachGui(QMainWindow):
             self.voice_status_label.setText(self._voice_state_text())
             return
         if self.voice_engine.begin_utterance():
+            self._voice_beep()  # 1.6.1.0: Bestaetigungston
             self.voice_status_label.setText(self.t["voice_rec"])
+
+    def _voice_beep(self, freq=880.0, ms=90):
+        """1.6.1.0: kurzer Bestaetigungston beim PTT-Start
+        (sounddevice im Hintergrund-Thread; Fallback System-Beep)."""
+        def _play():
+            try:
+                import array as _array
+                import math as _math
+                import sounddevice as _sd
+                sr = 44100
+                n = max(1, int(sr * ms / 1000.0))
+                buf = _array.array(
+                    "f", (0.35 * _math.sin(2 * _math.pi * freq * i / sr)
+                          * (1 - i / n) for i in range(n)))
+                _sd.play(buf, sr, blocking=False)
+            except Exception:
+                try:
+                    QApplication.beep()
+                except Exception:
+                    pass
+        threading.Thread(target=_play, daemon=True).start()
 
     def voice_ptt_released(self):
         if not self.voice_engine.available():
@@ -985,6 +1007,12 @@ class CoachGui(QMainWindow):
     def voice_command_received(self, cmd, text):
         """Callback aus VoiceEngine (GUI-Thread): Intent ausführen."""
         self.voice_heard_label.setText(text or self.t["voice_none"])
+        # 1.6.1.0: Gesagtes per TTS wiederholen (vor der Antwort)
+        if cmd is not None and text and self._tts is not None:
+            try:
+                self._tts.say(text)
+            except Exception:
+                pass
         if cmd is None:
             return
         t = self.t
