@@ -1,6 +1,7 @@
 import os
 import sys
 import threading
+import time
 from pathlib import Path
 
 from PySide6.QtCore import QObject, QUrl, Qt, QTimer, Signal
@@ -67,7 +68,10 @@ LABELS = {
         "voice_off": "Sprachmodul (VOSK) fehlt in dieser Installation — bitte die aktuelle Version installieren; sie baut VOSK automatisch mit (kein pip nötig).",
         "voice_no_model": "Sprachmodul ist da, aber der deutsche Modellordner (vosk-model-small-de) fehlt neben der App — der Installer ab 1.5.1.0 legt ihn automatisch mit in den Programmordner.",
         "voice_key_label": "Push-to-Talk-Taste (systemweit, z. B. Buttonbox-Taste):",
-        "voice_key_hint": "Leer lassen = nur der Button oben. Beispiele: f9, space, pause, scroll lock",
+        "voice_key_hint": "Leer lassen = nur der Button oben. Beispiele: f9, space, pause, scroll lock — oder Wheel-/Buttonbox-Button über „Lernen“",
+        "voice_learn_btn": "Lernen …",
+        "voice_learn_active": "Jetzt Taste oder Wheel-Button drücken (10 s) …",
+        "voice_learn_done": "Belegt: {key}",
         "voice_ready": "Sprachsteuerung bereit — Button gedrückt halten und sprechen.",
         "voice_rec": "Aufnahme … jetzt sprechen",
         "voice_nocon": "Keine gültige Telemetrie — Frage im Rennen nochmal stellen.",
@@ -182,7 +186,10 @@ LABELS = {
         "voice_off": "Voice module (VOSK) missing in this installation — please install the latest version; it bundles VOSK automatically.",
         "voice_no_model": "Voice module present, but the German model folder (vosk-model-small-de) is missing next to the app — installer 1.5.1.0+ ships it into the program folder.",
         "voice_key_label": "Push-to-talk key (system-wide, e.g. button box key):",
-        "voice_key_hint": "Leave empty = only the button above. Examples: f9, space, pause, scroll lock",
+        "voice_key_hint": "Leave empty = only the button above. Examples: f9, space, pause, scroll lock — or a wheel/button box button via \"Learn\"",
+        "voice_learn_btn": "Learn …",
+        "voice_learn_active": "Now press a key or wheel button (10 s) …",
+        "voice_learn_done": "Assigned: {key}",
         "voice_ready": "Voice control ready — hold the button and speak.",
         "voice_rec": "Recording … speak now",
         "voice_nocon": "No valid telemetry — ask again while racing.",
@@ -572,6 +579,26 @@ class CoachGui(QMainWindow):
         self._voice_signals = _VoiceSignals()
         self._voice_signals.ptt_down.connect(self.voice_ptt_pressed)
         self._voice_signals.ptt_up.connect(self.voice_ptt_released)
+        # 1.6.0.0: Wheel-/Gamepad-Button als PTT (pygame/SDL, optional)
+        self._voice_pg = None
+        self._voice_joysticks = []
+        try:
+            import pygame as _pg
+            _pg.init()
+            _pg.joystick.init()
+            self._voice_pg = _pg
+        except Exception:
+            self._voice_pg = None
+        self._voice_joy_target = None
+        self._voice_joy_state = False
+        self._voice_joy_timer = QTimer(self)
+        self._voice_joy_timer.setInterval(30)
+        self._voice_joy_timer.timeout.connect(self._voice_joy_poll)
+        self._voice_learn_timer = QTimer(self)
+        self._voice_learn_timer.setInterval(30)
+        self._voice_learn_timer.timeout.connect(self._voice_learn_poll)
+        self._voice_learn_deadline = 0.0
+        self._voice_learn_pending = None
         self._tts = None
         try:
             from PySide6.QtTextToSpeech import QTextToSpeech
@@ -744,6 +771,10 @@ class CoachGui(QMainWindow):
         self.voice_key_edit.editingFinished.connect(
             self._voice_apply_hotkey)
         vgrid.addWidget(self.voice_key_edit, 2, 1)
+        # 1.6.0.0: Taste oder Wheel-Button per Lern-Funktion belegen
+        self.voice_learn_btn = QPushButton(self.t["voice_learn_btn"])
+        self.voice_learn_btn.clicked.connect(self._voice_learn_start)
+        vgrid.addWidget(self.voice_learn_btn, 2, 2)
         self.pit_menu_check = QCheckBox(self.t["voice_menu_check"])
         self.pit_menu_check.setChecked(
             bool(self.config.get("pit_menu_enabled", False)))
@@ -797,18 +828,32 @@ class CoachGui(QMainWindow):
 
     def _voice_apply_hotkey(self):
         # 1.5.2.0: systemweite PTT-Taste setzen (keyboard-Modul).
-        # Leerer Text = nur der GUI-Button. Hooks laufen im keyboard-
-        # Thread und werden ueber Qt-Signale in den GUI-Thread geschleust.
+        # 1.6.0.0: alternativ Wheel-/Gamepad-Button "joy:<joy>:<button>"
+        # (pygame-Polling im GUI-Thread, 30 ms). Leer = nur GUI-Button.
         key = self.voice_key_edit.text().strip().lower()
         kb = self._voice_kb
-        if kb is None:
-            return
-        try:
-            kb.unhook_all()
-        except Exception:
-            pass
+        if kb is not None:
+            try:
+                kb.unhook_all()
+            except Exception:
+                pass
+        self._voice_joy_timer.stop()
         self._voice_hotkey_key = None
-        if key:
+        if key.startswith("joy:"):
+            try:
+                _j, idx_s, btn_s = key.split(":")
+                idx, btn = int(idx_s), int(btn_s)
+                self._voice_refresh_joysticks()
+                if (0 <= idx < len(self._voice_joysticks)
+                        and btn < self._voice_joysticks[idx].get_numbuttons()):
+                    self._voice_joy_target = (idx, btn)
+                    self._voice_joy_state = \
+                        self._voice_joysticks[idx].get_button(btn)
+                    self._voice_joy_timer.start()
+                    self._voice_hotkey_key = key
+            except Exception:
+                self._voice_hotkey_key = None
+        elif key and kb is not None:
             try:
                 kb.on_press_key(
                     key, lambda _e: self._voice_signals.ptt_down.emit(),
@@ -828,6 +873,101 @@ class CoachGui(QMainWindow):
             self._config_path = path
         except Exception:
             pass
+
+    def _voice_refresh_joysticks(self):
+        """pygame-Joystick-Instanzen aktualisieren (erkennt neu
+        angesteckte Wheels/Buttonboxen)."""
+        if self._voice_pg is None:
+            self._voice_joysticks = []
+            return self._voice_joysticks
+        try:
+            self._voice_pg.event.pump()
+            n = self._voice_pg.joystick.get_count()
+            if n != len(self._voice_joysticks):
+                self._voice_joysticks = []
+                for i in range(n):
+                    js = self._voice_pg.joystick.Joystick(i)
+                    js.init()
+                    self._voice_joysticks.append(js)
+        except Exception:
+            pass
+        return self._voice_joysticks
+
+    def _voice_joy_poll(self):
+        """30-ms-Poll des belegten Wheel-Buttons (GUI-Thread)."""
+        down = False
+        try:
+            self._voice_pg.event.pump()
+            idx, btn = self._voice_joy_target
+            if 0 <= idx < len(self._voice_joysticks):
+                down = bool(self._voice_joysticks[idx].get_button(btn))
+        except Exception:
+            down = False
+        if down != self._voice_joy_state:
+            self._voice_joy_state = down
+            if down:
+                self.voice_ptt_pressed()
+            else:
+                self.voice_ptt_released()
+
+    def _voice_learn_start(self):
+        """1.6.0.0: naechste Taste (keyboard) oder Wheel-Button (pygame)
+        einfangen. keyboard-Callback merkt nur, Auswertung im GUI-Thread."""
+        kb = self._voice_kb
+        if kb is not None:
+            try:
+                kb.unhook_all()
+            except Exception:
+                pass
+            try:
+                kb.on_press(
+                    lambda e: setattr(self, "_voice_learn_pending",
+                                      ("kb", e.name)))
+            except Exception:
+                pass
+        self._voice_joy_timer.stop()
+        self._voice_refresh_joysticks()
+        self._voice_learn_pending = None
+        self._voice_learn_deadline = time.time() + 10.0
+        self._voice_learn_timer.start()
+        self.voice_last_label.setText(self.t["voice_learn_active"])
+
+    def _voice_learn_poll(self):
+        pend = self._voice_learn_pending
+        if pend is not None:
+            self._voice_learn_capture(pend[0], pend[1])
+            return
+        try:
+            self._voice_pg.event.pump()
+            for i, js in enumerate(self._voice_joysticks):
+                for b in range(js.get_numbuttons()):
+                    if js.get_button(b):
+                        self._voice_learn_capture("joy", "joy:%d:%d" % (i, b))
+                        return
+        except Exception:
+            pass
+        if time.time() > self._voice_learn_deadline:
+            self._voice_learn_timer.stop()
+            if self._voice_kb is not None:
+                try:
+                    self._voice_kb.unhook_all()
+                except Exception:
+                    pass
+            self._voice_apply_hotkey()
+
+    def _voice_learn_capture(self, kind, key):
+        self._voice_learn_timer.stop()
+        if self._voice_kb is not None:
+            try:
+                self._voice_kb.unhook_all()
+            except Exception:
+                pass
+        if kind == "kb":
+            key = str(key).strip().lower()
+        self.voice_key_edit.setText(key)
+        self.voice_last_label.setText(
+            self.t["voice_learn_done"].format(key=key))
+        self._voice_apply_hotkey()
 
     def voice_ptt_pressed(self):
         if not self.voice_engine.available():

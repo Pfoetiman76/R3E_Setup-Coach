@@ -49,7 +49,7 @@ jobs:
         run: python tools/gen_icon.py
       - name: App bauen (PyInstaller onedir)
         if: steps.ver.outputs.exists == 'false'
-        run: pyinstaller --onedir --windowed --noupx --icon assets/app.ico --add-data "assets/app.ico;." --add-data "assets/app.png;." --collect-all vosk --collect-all sounddevice --collect-all keyboard --name "R3E-Setup-Coach" r3e-coach-gui.py
+        run: pyinstaller --onedir --windowed --noupx --icon assets/app.ico --add-data "assets/app.ico;." --add-data "assets/app.png;." --collect-all vosk --collect-all sounddevice --collect-all keyboard --collect-all pygame --name "R3E-Setup-Coach" r3e-coach-gui.py
       - name: VOSK-Sprachmodell (deutsch) beilegen
         if: steps.ver.outputs.exists == 'false'
         shell: pwsh
