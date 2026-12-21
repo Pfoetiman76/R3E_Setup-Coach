@@ -72,6 +72,8 @@ LABELS = {
         "voice_learn_btn": "Lernen …",
         "voice_learn_active": "Jetzt Taste oder Wheel-Button drücken (10 s) …",
         "voice_learn_done": "Belegt: {key}",
+        "audio_test": "Audio-Test",
+        "audio_no_tts": "TTS nicht verfügbar — keine Stimme gefunden.",
         "voice_ready": "Sprachsteuerung bereit — Button gedrückt halten und sprechen.",
         "voice_rec": "Aufnahme … jetzt sprechen",
         "voice_nocon": "Keine gültige Telemetrie — Frage im Rennen nochmal stellen.",
@@ -190,6 +192,8 @@ LABELS = {
         "voice_learn_btn": "Learn …",
         "voice_learn_active": "Now press a key or wheel button (10 s) …",
         "voice_learn_done": "Assigned: {key}",
+        "audio_test": "Audio test",
+        "audio_no_tts": "TTS not available — no voice found.",
         "voice_ready": "Voice control ready — hold the button and speak.",
         "voice_rec": "Recording … speak now",
         "voice_nocon": "No valid telemetry — ask again while racing.",
@@ -505,6 +509,7 @@ class _VoiceSignals(QObject):
     # 1.5.2.0: threadsichere Bruecke fuer den systemweiten PTT-Hook
     # (keyboard-Modul ruft aus eigenem Thread; Qt-Signale sind queued).
     ptt_down = Signal()
+    msg = Signal(str)
     ptt_up = Signal()
 
 
@@ -579,6 +584,8 @@ class CoachGui(QMainWindow):
         self._voice_signals = _VoiceSignals()
         self._voice_signals.ptt_down.connect(self.voice_ptt_pressed)
         self._voice_signals.ptt_up.connect(self.voice_ptt_released)
+        self._voice_signals.msg.connect(
+            lambda s: self.voice_last_label.setText(s))
         # 1.6.0.0: Wheel-/Gamepad-Button als PTT (pygame/SDL, optional)
         self._voice_pg = None
         self._voice_joysticks = []
@@ -600,9 +607,25 @@ class CoachGui(QMainWindow):
         self._voice_learn_deadline = 0.0
         self._voice_learn_pending = None
         self._tts = None
+        self._voice_tts_info = "TTS: keine Stimme gefunden"
         try:
             from PySide6.QtTextToSpeech import QTextToSpeech
             self._tts = QTextToSpeech()
+            # 1.6.2.0: TTS-Diagnose — Engine und Stimmen zaehlen
+            _eng = []
+            _voices = []
+            try:
+                _eng = list(QTextToSpeech.availableEngines())
+            except Exception:
+                pass
+            try:
+                _voices = list(self._tts.voices())
+            except Exception:
+                pass
+            if self._tts is not None and _voices:
+                self._tts.setVoice(_voices[0])
+            self._voice_tts_info = "TTS: %s, %d Stimmen" % (
+                (_eng and _eng[0]) or "unbekannt", len(_voices))
         except Exception:
             self._tts = None
         self.str_poll.start()
@@ -775,6 +798,10 @@ class CoachGui(QMainWindow):
         self.voice_learn_btn = QPushButton(self.t["voice_learn_btn"])
         self.voice_learn_btn.clicked.connect(self._voice_learn_start)
         vgrid.addWidget(self.voice_learn_btn, 2, 2)
+        # 1.6.2.0: Audio-Test (Piep + TTS-Stimme)
+        self.voice_audio_btn = QPushButton(self.t["audio_test"])
+        self.voice_audio_btn.clicked.connect(self._voice_audio_test)
+        vgrid.addWidget(self.voice_audio_btn, 2, 3)
         self.pit_menu_check = QCheckBox(self.t["voice_menu_check"])
         self.pit_menu_check.setChecked(
             bool(self.config.get("pit_menu_enabled", False)))
@@ -819,9 +846,22 @@ class CoachGui(QMainWindow):
 
     # ---------- Voice + M3 Pit-Menü (1.4.0.0) ----------
 
+    def _voice_audio_test(self):
+        """1.6.2.0: Piep + TTS-Stimme testen, Ergebnis sichtbar."""
+        self._voice_beep()
+        if self._tts is not None:
+            try:
+                self._tts.say("Sprachtest. Eins, zwei, drei.")
+                self.voice_last_label.setText(self._voice_tts_info)
+            except Exception as _exc:
+                self.voice_last_label.setText(
+                    "TTS fehlgeschlagen: %s" % _exc)
+        else:
+            self.voice_last_label.setText(self.t["audio_no_tts"])
+
     def _voice_state_text(self):
         if self.voice_engine.available():
-            return self.t["voice_ready"]
+            return self.t["voice_ready"] + " " + self._voice_tts_info
         if not vosk_available():
             return self.t["voice_off"]
         return self.t["voice_no_model"]
@@ -991,7 +1031,10 @@ class CoachGui(QMainWindow):
                     "f", (0.35 * _math.sin(2 * _math.pi * freq * i / sr)
                           * (1 - i / n) for i in range(n)))
                 _sd.play(buf, sr, blocking=False)
-            except Exception:
+            except Exception as _exc:
+                # 1.6.2.0: Fehler sichtbar machen statt stiller Piep
+                self._voice_signals.msg.emit(
+                    "Piep fehlgeschlagen: %s" % _exc)
                 try:
                     QApplication.beep()
                 except Exception:
