@@ -1570,7 +1570,8 @@ class CoachGui(QMainWindow):
             return None
         findings = analyze(session, Ctx())
         chassis, tires = self._stored_setup_values()
-        advice = build_advice(findings, chassis, tires)
+        vehicle = ((session.meta or {}).get("vehicle") or "").strip() or None
+        advice = build_advice(findings, chassis, tires, vehicle=vehicle)
         self._show(render_text(findings, session, lang=self.lang, advice=advice))
         return {"session": session, "findings": findings, "advice": advice}
 

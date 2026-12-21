@@ -19,6 +19,30 @@ CAR_WINDOWS = [
 ]
 FWD_HINTS = ["clio", "mx-5", "mx5", "golf", "civic", "cooper", "mini", "124"]
 
+# 1.7.0.2: Pro Auto einstellbare Setup-Parameter (R3E-Setup-Bildschirm).
+# Nur diese Felder darf build_advice fuer das Auto vorschlagen; alles andere
+# (Bremsbalance, Fluegel, Federn, Daempfer ...) ist im Spiel fix und wird
+# automatisch rausgefiltert. Clio-Liste von Marcels Setup-Screenshots
+# (21.12.2026): einstellbar sind Stabi v/h, Vorspur, Sturz, Reifendruck,
+# Bodenfreiheit hinten, Bremsdruck, Hinterrad-Bremsbegrenzer, Tankinhalt,
+# Motorbremsreduktion, Differential. FIX u. a.: Bremsbalance, Federrate,
+# Daempfer, Heckfluegel, Ganguebersetzungen.
+CAR_ADJUSTABLE = {
+    "clio": {
+        "arb_front", "arb_rear", "camber_front", "camber_rear",
+        "pressure_front", "pressure_rear", "ride_height_rear",
+    },
+}
+
+
+def adjustable_fields(vehicle):
+    """Menge erlaubter Advice-Felder fuer das Auto; None = keine Einschraenkung."""
+    v = (vehicle or "").lower()
+    for key, fields in CAR_ADJUSTABLE.items():
+        if key in v:
+            return fields
+    return None
+
 
 def tyre_window(vehicle):
     """Zielfenster (°C) fuer den Reifentemperatur-Check, Auto-spezifisch."""
