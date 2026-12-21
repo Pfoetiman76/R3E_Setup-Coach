@@ -129,4 +129,8 @@ def session_from_log(path):
     from .telemetry import Session
 
     meta, columns, units, rows = read_log(path)
-    return Session(columns, units, rows, source=os.fspath(path))
+    s = Session(columns, units, rows, source=os.fspath(path))
+    # 1.7.0: Meta (u. a. Fahrzeug) der Session mitgeben — die Regeln
+    # koennen darauf Auto-spezifische Zielfenster/Drive-Typ nutzen.
+    s.meta = meta
+    return s
