@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.6.0.0 (21.12.2026) — Wheel-/Buttonbox-Button als Push-to-Talk
+
+- NEU Button „Lernen …" neben dem PTT-Tastenfeld: 10 Sekunden lang die gewünschte Taste ODER einen Wheel-/Buttonbox-Button drücken — der Coach merkt sich beides (Tastatur via keyboard, Gamepad-Buttons via pygame/SDL)
+- Wheel-Buttons kommen bei den meisten Rädern/Buttonboxen als DirectInput/Gamepad an, nicht als Tastatur — deshalb zusätzliches pygame-Polling (30 ms, GUI-Thread), das auch in VR funktioniert
+- Belegung wird als „joy:<Gerät>:<Button>" gespeichert (oder wie bisher als Tastenname z. B. f9); pygame ist optional und im Installer gebündelt
+
 ## 1.5.3.1 (21.12.2026) — Start-Crash-Fix 1.5.3.0
 
 - FIX: 1.5.3.0 startete nicht („'CoachGui' object has no attribute 'pit_menu_ctrl'") — der Pitstop-Reiter liest die MFD-Tasten-Felder aus pit_menu_ctrl, das aber erst nach dem Tab-Bau angelegt wurde. Controller wird jetzt vor dem Tab-Bau erzeugt.
