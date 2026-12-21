@@ -518,6 +518,12 @@ class CoachGui(QMainWindow):
             f"{self.t['title']} {__version__} – AI modified")
         self.resize(880, 640)
 
+        # 1.5.3.0-Hotfix: MFD-Controller VOR dem Tab-Bau anlegen
+        # (der Pitstop-Reiter liest pit_menu_ctrl.keys fuer die Felder)
+        self.pit_menu_ctrl = PitMenuController(
+            keys=self._pit_keys_from_config(),
+            driver=_LoggingDriver(), dry_run=True)
+
         tabs = QTabWidget()
         tabs.addTab(self._build_record_tab(), self.t["tab_record"])
         tabs.addTab(self._build_analyze_tab(), self.t["tab_analyze"])
@@ -566,9 +572,6 @@ class CoachGui(QMainWindow):
         self._voice_signals = _VoiceSignals()
         self._voice_signals.ptt_down.connect(self.voice_ptt_pressed)
         self._voice_signals.ptt_up.connect(self.voice_ptt_released)
-        self.pit_menu_ctrl = PitMenuController(
-            keys=self._pit_keys_from_config(),
-            driver=_LoggingDriver(), dry_run=True)
         self._tts = None
         try:
             from PySide6.QtTextToSpeech import QTextToSpeech

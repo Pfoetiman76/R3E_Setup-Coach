@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.5.3.1 (21.12.2026) — Start-Crash-Fix 1.5.3.0
+
+- FIX: 1.5.3.0 startete nicht („'CoachGui' object has no attribute 'pit_menu_ctrl'") — der Pitstop-Reiter liest die MFD-Tasten-Felder aus pit_menu_ctrl, das aber erst nach dem Tab-Bau angelegt wurde. Controller wird jetzt vor dem Tab-Bau erzeugt.
+
 ## 1.5.3.0 (21.12.2026) — MFD-Tasten konfigurierbar (wie im Spiel hinterlegbar)
 
 - NEU Gruppe „MFD-Tasten (wie im Spiel belegt)" im Pitstop-Reiter: 6 Felder (MFD an/aus, Auswählen, Hoch, Runter, Links, Rechts) analog zur Push-to-Talk-Taste
