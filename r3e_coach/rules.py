@@ -4,13 +4,18 @@ CORNERS = ("fl", "fr", "rl", "rr")
 TYRE_IDEAL = (75.0, 100.0)
 
 # 1.7.0: Auto-spezifische Reifen-Zielfenster (°C, Teilvergleich im Namen)
+# Kalibriert 1.7.0.1 nach dem grossen R3E-Update (Historic Update 21.10.2026):
+# GT3-Reifen heizen laut Patch-Note weniger und kuehlen schneller; Community-
+# Telemetrie zeigt settelnde 60-72 C statt des angezeigten 85-C-Optimums.
+# Clio-Fenster aus Marcels echten Sessions (Portimao/Dijon): Front 61-87 C,
+# Heck 35-54 C (FWD). Untergrenzen nur noch bei wirklich abnormalem Wert.
 CAR_WINDOWS = [
-    ("dtm 1992", (85, 110)), ("dtm 1995", (85, 110)), ("dtm", (85, 110)),
-    ("gt3", (80, 105)), ("gtr 3", (80, 105)), ("gt4", (75, 100)),
-    ("silhouette", (75, 100)), ("carrera cup", (75, 98)),
-    ("porsche cup", (75, 98)), ("m235i", (70, 95)),
-    ("clio", (65, 90)), ("mx-5", (65, 90)), ("mx5", (65, 90)),
-    ("golf", (65, 90)), ("civic", (65, 90)), ("cooper", (65, 90)),
+    ("dtm 1992", (70, 105)), ("dtm 1995", (70, 105)), ("dtm", (70, 105)),
+    ("gt3", (60, 85)), ("gtr 3", (60, 85)), ("gt4", (60, 90)),
+    ("silhouette", (60, 95)), ("carrera cup", (60, 95)),
+    ("porsche cup", (60, 95)), ("m235i", (55, 90)),
+    ("clio", (40, 95)), ("mx-5", (45, 95)), ("mx5", (45, 95)),
+    ("golf", (45, 95)), ("civic", (45, 95)), ("cooper", (45, 95)),
 ]
 FWD_HINTS = ["clio", "mx-5", "mx5", "golf", "civic", "cooper", "mini", "124"]
 
