@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.5.3.0 (21.12.2026) — MFD-Tasten konfigurierbar (wie im Spiel hinterlegbar)
+
+- NEU Gruppe „MFD-Tasten (wie im Spiel belegt)" im Pitstop-Reiter: 6 Felder (MFD an/aus, Auswählen, Hoch, Runter, Links, Rechts) analog zur Push-to-Talk-Taste
+- Wer im Spiel andere Tasten als u/j/Pfeile belegt hat, trägt sie hier ein — die Tasten gelten für den Trockenlauf UND die echte Ausführung
+- Gespeichert in der Config (pit_menu_keys), leer lassen = bisherige Standardbelegung (u, j, up, down, left, right)
+
 ## 1.5.2.1 (21.12.2026) — Trockenlauf-Protokoll sichtbar + als Datei
 
 - NEU Trockenlauf-Protokoll im Pitstop-Reiter: nach „Boxenstopp vorbereiten …“ (Trockenlauf) zeigt ein read-only-Feld die geplante Tastenfolge nummeriert mit Taste und Grund (z. B. „1. U — MFD öffnen“, „9. up — Tankmenge +5 L (Schritt 2/4)“)

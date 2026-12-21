@@ -37,7 +37,7 @@ from .voice import (VoiceEngine, find_vosk_model, vosk_available,
                     INTENT_RECOMMENDATION, INTENT_PREPARE_STOP,
                     INTENT_MANDATORY_ON, INTENT_MANDATORY_OFF,
                     INTENT_CANCEL)
-from .pitmenu import PitMenuController, _LoggingDriver
+from .pitmenu import PitMenuController, _LoggingDriver, DEFAULT_KEYS
 
 LABELS = {
     "de": {
@@ -79,6 +79,14 @@ LABELS = {
         "voice_menu_on": "MFD-Sequenz ausgeführt: {n} Schritte",
         "voice_menu_err": "MFD-Fehler: {err}",
         "pit_dry_title": "Trockenlauf-Protokoll (letzte Planung) — steht auch in r3e-coach-pitmenu-dryrun.log neben der Config:",
+        "pit_keys_group": "MFD-Tasten (wie im Spiel belegt):",
+        "pit_keys_hint": "Namen wie deine R3E-Belegung, z. B. u, j, up, down, left, right — gelten für Trockenlauf UND echte Ausführung. Leer lassen = Standard.",
+        "pit_key_open": "MFD an/aus:",
+        "pit_key_select": "Auswählen:",
+        "pit_key_up": "Hoch:",
+        "pit_key_down": "Runter:",
+        "pit_key_left": "Links:",
+        "pit_key_right": "Rechts:",
         "record": "Telemetrie aufzeichnen",
         "start": "Aufzeichnung starten",
         "stop": "Aufzeichnung stoppen",
@@ -186,6 +194,14 @@ LABELS = {
         "voice_menu_on": "MFD sequence executed: {n} steps",
         "voice_menu_err": "MFD error: {err}",
         "pit_dry_title": "Dry-run protocol (last plan) — also written to r3e-coach-pitmenu-dryrun.log next to the config:",
+        "pit_keys_group": "MFD keys (as assigned in game):",
+        "pit_keys_hint": "Names as in your R3E assignment, e.g. u, j, up, down, left, right — used for dry run AND real execution. Leave empty = default.",
+        "pit_key_open": "MFD on/off:",
+        "pit_key_select": "Select:",
+        "pit_key_up": "Up:",
+        "pit_key_down": "Down:",
+        "pit_key_left": "Left:",
+        "pit_key_right": "Right:",
         "record": "Record telemetry",
         "start": "Start recording",
         "stop": "Stop recording",
@@ -550,8 +566,9 @@ class CoachGui(QMainWindow):
         self._voice_signals = _VoiceSignals()
         self._voice_signals.ptt_down.connect(self.voice_ptt_pressed)
         self._voice_signals.ptt_up.connect(self.voice_ptt_released)
-        self.pit_menu_ctrl = PitMenuController(driver=_LoggingDriver(),
-                                              dry_run=True)
+        self.pit_menu_ctrl = PitMenuController(
+            keys=self._pit_keys_from_config(),
+            driver=_LoggingDriver(), dry_run=True)
         self._tts = None
         try:
             from PySide6.QtTextToSpeech import QTextToSpeech
@@ -743,6 +760,21 @@ class CoachGui(QMainWindow):
         self.pit_dry_log.setReadOnly(True)
         self.pit_dry_log.setMaximumHeight(160)
         vgrid.addWidget(self.pit_dry_log, 7, 0, 1, 2)
+        # 1.5.3.0: MFD-Tasten wie im Spiel hinterlegbar (wie PTT-Taste)
+        pit_keys_box = QGroupBox(self.t["pit_keys_group"])
+        pit_keys_box.setToolTip(self.t["pit_keys_hint"])
+        kgrid = QGridLayout(pit_keys_box)
+        kgrid.setContentsMargins(8, 8, 8, 8)
+        self.pit_key_edits = {}
+        for i, kname in enumerate(("open", "select", "up",
+                                   "down", "left", "right")):
+            r, c = divmod(i, 2)
+            kgrid.addWidget(QLabel(self.t["pit_key_" + kname]), r, c * 2)
+            edit = QLineEdit(self.pit_menu_ctrl.keys.get(kname, ""))
+            edit.editingFinished.connect(self._pit_keys_changed)
+            self.pit_key_edits[kname] = edit
+            kgrid.addWidget(edit, r, c * 2 + 1)
+        vgrid.addWidget(pit_keys_box, 8, 0, 1, 2)
         page = QWidget()
         lay = QVBoxLayout(page)
         lay.addWidget(box)
@@ -893,6 +925,7 @@ class CoachGui(QMainWindow):
         try:
             from .pitmenu import PyDirectInputDriver
             ctrl = PitMenuController(driver=PyDirectInputDriver(),
+                                    keys=self.pit_menu_ctrl.keys,
                                     dry_run=False)
             threading.Thread(
                 target=lambda: ctrl.apply(refuel_liters=liters,
@@ -902,6 +935,38 @@ class CoachGui(QMainWindow):
                 n=int(round(liters / 5.0)) + 8))
         except Exception as exc:
             self._voice_answer(t["voice_menu_err"].format(err=exc))
+
+    def _pit_keys_from_config(self):
+        """1.5.3.0: MFD-Tasten aus der Config, Fallback Standard."""
+        keys = dict(DEFAULT_KEYS)
+        try:
+            saved = self.config.get("pit_menu_keys") or {}
+            for k, v in saved.items():
+                if k in keys and v:
+                    keys[k] = str(v)
+        except Exception:
+            pass
+        return keys
+
+    def _pit_keys_changed(self):
+        """1.5.3.0: MFD-Tasten übernehmen, Controller neu bauen, speichern."""
+        keys = {}
+        for kname, edit in self.pit_key_edits.items():
+            v = edit.text().strip()
+            if v:
+                keys[kname] = v
+        self.pit_menu_ctrl = PitMenuController(
+            keys=dict(DEFAULT_KEYS, **keys),
+            driver=_LoggingDriver(), dry_run=True)
+        try:
+            path = self._config_path or default_config_path()
+            data = load_gui_config(path)[0]
+            from .bridge_config import save_config
+            data["pit_menu_keys"] = keys
+            save_config(path, data)
+            self._config_path = path
+        except Exception:
+            pass
 
     def _toggle_pit_menu(self, checked):
         """M3-Schalter in der Config sichern (Fehler still)."""
