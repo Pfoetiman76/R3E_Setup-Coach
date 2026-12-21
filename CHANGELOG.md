@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.7.0.1 (21.12.2026) — Reifen-Fenster nach dem großen R3E-Update kalibriert
+
+- KALIBRIERT Reifen-Temperatur-Fenster an die Realität nach dem Historic Update (21.10.2026): Patch-Note „GT3 tyres heat up less and cool down faster" — Community-Telemetrie zeigt settelnde 60–72 °C statt des angezeigten 85-°C-Optimums
+- GT3/GTR3-Fenster von 80–105 °C auf 60–85 °C korrigiert, GT4 auf 60–90 °C, DTM auf 70–105 °C, Cup-Klassen auf 60–95 °C
+- Clio-Fenster aus echten Coachlogs kalibriert (Portimão/Dijon, Warmrunden): Front 61–87 °C, Heck 35–54 °C (FWD-üblich) → Fenster 40–95 °C; normale Clio-Runden lösen KEINE Reifen-Meldungen mehr aus
+- Untergrenzen generell gesenkt: gemeldet wird nur noch bei wirklich abnorm kalten (oder heißen) Reifen statt bei normalem Kaltlauf der Heckachse
+
 ## 1.7.0.0 (21.12.2026) — Auto-spezifische Analyse stattimmergleicher Vorschläge
 
 - NEU die Analyse kennt jetzt das Fahrzeug aus dem Coachlog (Meta `vehicle`) und passt das Reifen-Temperatur-Zielfenster pro Auto an (z. B. Clio/MX-5 65–90 °C, GT3/GTR3 80–105 °C, DTM 85–110 °C; Standard 75–100 °C)
