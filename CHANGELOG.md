@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.6.1.0 (21.12.2026) — Piepston bei PTT + Wiederholung des Gesagten
+
+- NEU kurzer Bestätigungston (880 Hz, 90 ms) sobald Push-to-Talk startet — man hört sofort, dass die Aufnahme läuft (sounddevice, Hintergrund-Thread; Fallback: System-Beep)
+- NEU der Coach spricht das erkannte Kommando per TTS zurück, bevor die Antwort kommt — so hörst du sofort, ob die Erkennung stimmt
+
 ## 1.6.0.0 (21.12.2026) — Wheel-/Buttonbox-Button als Push-to-Talk
 
 - NEU Button „Lernen …" neben dem PTT-Tastenfeld: 10 Sekunden lang die gewünschte Taste ODER einen Wheel-/Buttonbox-Button drücken — der Coach merkt sich beides (Tastatur via keyboard, Gamepad-Buttons via pygame/SDL)
