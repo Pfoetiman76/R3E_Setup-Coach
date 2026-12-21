@@ -98,7 +98,7 @@ def _run_analyze(args):
     _args_probe = argparse.Namespace(track=track, vehicle=vehicle, layout=layout,
                                      store=getattr(args, "store", None))
     chassis, tires = _stored_values(_args_probe)
-    advice = build_advice(findings, chassis, tires)
+    advice = build_advice(findings, chassis, tires, vehicle=vehicle)
     if args.json:
         print(render_json(findings, session, lang=args.lang, advice=advice))
     else:

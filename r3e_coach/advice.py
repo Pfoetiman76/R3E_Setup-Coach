@@ -14,6 +14,8 @@ Qt-frei, reine Python-Standardbibliothek — dieselben Regeln wie
 parser/rules/store (R3E-Datenkonzept).
 """
 
+from .rules import adjustable_fields
+
 ADVICE_HEADER = {
     "de": "Empfohlene nächste Schritte (priorisiert — oben zuerst testen):",
     "en": "Recommended next steps (prioritized — test the top one first):",
@@ -153,12 +155,14 @@ def _pressure_window_advice(rule, severity, state, tires, axle=None):
     return out
 
 
-def build_advice(findings, chassis=None, tires=None):
+def build_advice(findings, chassis=None, tires=None, vehicle=None):
     """Priorisierte concrete Änderungsvorschläge aus Finding-Objekten.
 
     chassis/tires: gespeicherte Werte aus setups.json (optional). Ohne
     gespeicherte Werte bleibt der Hinweis eine Stufenangabe. Die
     Reihenfolge folgt den Fundstellen (analyze sortiert bereits high → low).
+    vehicle: Fahrzeugname (Meta) — filtert Vorschläge auf die im Spiel
+    einstellbaren Parameter (rules.adjustable_fields, 1.7.0.2).
     """
     chassis = chassis or {}
     tires = tires or {}
@@ -282,6 +286,13 @@ def build_advice(findings, chassis=None, tires=None):
                 out.append(_step_advice(rule, sev, field, +1, "höher", "higher",
                                         "Fahrzeug schlägt auf Geraden durch",
                                         "car bottoms out on straights", chassis))
+
+    # 1.7.0.2: Auto-Filter — nur Parameter vorschlagen, die im Spiel fuer
+    # dieses Auto auch einstellbar sind (z. B. Clio: Bremsbalance FIX).
+    allowed = adjustable_fields(vehicle)
+    if allowed is not None:
+        out = [a for a in out
+               if not a.get("field") or a["field"] in allowed]
 
     # 1.1.0.3: Redundanz-Filter. Band-Findings desselben Signals (z. B.
     # Untersteuern in Langsam- UND Mittelkurven) mappen auf dieselbe Änderung
