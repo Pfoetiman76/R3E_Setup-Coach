@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.7.0.0 (21.12.2026) — Auto-spezifische Analyse stattimmergleicher Vorschläge
+
+- NEU die Analyse kennt jetzt das Fahrzeug aus dem Coachlog (Meta `vehicle`) und passt das Reifen-Temperatur-Zielfenster pro Auto an (z. B. Clio/MX-5 65–90 °C, GT3/GTR3 80–105 °C, DTM 85–110 °C; Standard 75–100 °C)
+- FIX „immer dieselben Vorschläge": Front-Reifen heißer als Heck ist bei Fronttrieblern (Clio, MX-5, Golf …) normal und wird nur noch als Hinweis gezeigt — ohne Stabi-/Druck-Empfehlung
+- FIX Links/rechts-Temperatur-Schere ist Streckengeometrie (Kurvenrichtungen) — jetzt Hinweis ohne „Druck auf der heißeren Seite senken"-Standardvorschlag
+- Relative Schwellen statt fixer Werte: Achs-Schere erst ab max(5 °C, 8 % des Temperaturniveaus), Seite ab max(4 °C, 6 %)
+- Alte Logs ohne Fahrzeugname laufen mit Standardfenster weiter
+
 ## 1.6.2.0 (21.12.2026) — Audio-Diagnose: Piep/TTS sichtbar testen
 
 - NEU Button „Audio-Test" im Pitstop-Reiter: spielt den Piepston UND spricht einen TTS-Testsatz — du hörst sofort, ob beides ankommt

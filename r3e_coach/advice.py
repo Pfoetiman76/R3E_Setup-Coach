@@ -166,6 +166,10 @@ def build_advice(findings, chassis=None, tires=None):
     for f in findings:
         data = getattr(f, "data", None) or {}
         rule, sev = f.rule, f.severity
+        if sev == "low":
+            # 1.7.0: low = Hinweis (Streckengeometrie, FWD-normal) —
+            # keine Setup-Aenderung, keine Advice.
+            continue
         if rule == "understeer":
             out.append(_step_advice(rule, sev, "arb_front", -1, "weicher", "softer",
                                     "Untersteuern in Kurven", "understeer in corners", chassis))

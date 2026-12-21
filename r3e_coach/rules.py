@@ -3,6 +3,32 @@ from dataclasses import dataclass, field
 CORNERS = ("fl", "fr", "rl", "rr")
 TYRE_IDEAL = (75.0, 100.0)
 
+# 1.7.0: Auto-spezifische Reifen-Zielfenster (°C, Teilvergleich im Namen)
+CAR_WINDOWS = [
+    ("dtm 1992", (85, 110)), ("dtm 1995", (85, 110)), ("dtm", (85, 110)),
+    ("gt3", (80, 105)), ("gtr 3", (80, 105)), ("gt4", (75, 100)),
+    ("silhouette", (75, 100)), ("carrera cup", (75, 98)),
+    ("porsche cup", (75, 98)), ("m235i", (70, 95)),
+    ("clio", (65, 90)), ("mx-5", (65, 90)), ("mx5", (65, 90)),
+    ("golf", (65, 90)), ("civic", (65, 90)), ("cooper", (65, 90)),
+]
+FWD_HINTS = ["clio", "mx-5", "mx5", "golf", "civic", "cooper", "mini", "124"]
+
+
+def tyre_window(vehicle):
+    """Zielfenster (°C) fuer den Reifentemperatur-Check, Auto-spezifisch."""
+    v = (vehicle or "").lower()
+    for key, win in CAR_WINDOWS:
+        if key in v:
+            return win
+    return TYRE_IDEAL
+
+
+def is_fwd(vehicle):
+    """True fuer bekannte Fronttriebler (Front-heiss ist dort normal)."""
+    v = (vehicle or "").lower()
+    return any(h in v for h in FWD_HINTS)
+
 
 @dataclass
 class Finding:
@@ -19,6 +45,8 @@ class Finding:
 @dataclass
 class Ctx:
     min_speed: float = 40.0
+    # 1.7.0: Fahrzeugname aus dem Coachlog-Meta (leer bei alten Logs)
+    vehicle: str = ""
     # 0.9.4.0: Aero-Balance — Bänder für Schnell-/Langsamkurven (km/h)
     aero_fast_speed: float = 160.0
     aero_slow_speed: float = 110.0
@@ -60,17 +88,28 @@ def rule_tyre_temps(session, ctx):
     left = (t["fl"] + t["rl"]) / 2
     right = (t["fr"] + t["rr"]) / 2
     overall = (front + rear) / 2
-    if front - rear > 5:
+    vehicle = (getattr(ctx, "vehicle", "") or "").lower()
+    window = tyre_window(vehicle)
+    fwd = is_fwd(vehicle)
+    # 1.7.0: relative Schwelle statt fix 5 °C — niedrige Temperaturniveaus
+    # (kleine Autos, kuehle Strecken) schlagen sonst immer fehl.
+    spread = max(5.0, overall * 0.08)
+    if front - rear > spread:
+        _sev = "low" if fwd else "high"
+        _advice = ([{"de": "Bei Fronttrieblern normal — keine Setup-Änderung nötig.",
+                     "en": "Normal for front-wheel drive — no setup change needed."}]
+                   if fwd else
+                   [{"de": "Stabi vorne eine Stufe weicher und/oder Bremsbalance 1–2 % nach hinten (R3E-Menü: Fahrwerk/Bremsen).",
+                     "en": "Soften the front anti-roll bar one step and/or move brake balance 1–2 % rearward (R3E menu: Suspension/Brakes)."},
+                    {"de": "Reifendruck vorne um 0,1 bar senken.",
+                     "en": "Lower front tyre pressure by 0.1 bar."}])
         out.append(Finding(
-            "tyre_temp_balance", "tyres", "high",
+            "tyre_temp_balance", "tyres", _sev,
             {"de": f"Vorderreifen deutlich heißer als Hinterreifen (vorne {front:.1f} °C, hinten {rear:.1f} °C) — die Vorderachse leistet deutlich mehr Arbeit (Traktion, Bremsen, Lenken; bei Fronttrieblern normal, sonst Front entlasten).",
              "en": f"Front tyres much hotter than rears (front {front:.1f} °C, rear {rear:.1f} °C) — the front axle is doing far more work (traction, braking, steering; normal for FWD, otherwise unload the front)."},
-            [{"de": "Stabi vorne eine Stufe weicher und/oder Bremsbalance 1–2 % nach hinten (R3E-Menü: Fahrwerk/Bremsen).",
-              "en": "Soften the front anti-roll bar one step and/or move brake balance 1–2 % rearward (R3E menu: Suspension/Brakes)."},
-             {"de": "Reifendruck vorne um 0,1 bar senken.",
-              "en": "Lower front tyre pressure by 0.1 bar."}],
+            _advice,
             data={"direction": "front_hot", "front": round(front, 1), "rear": round(rear, 1)}))
-    elif rear - front > 5:
+    elif rear - front > spread:
         out.append(Finding(
             "tyre_temp_balance", "tyres", "high",
             {"de": f"Hinterreifen deutlich heißer als Vorderreifen (hinten {rear:.1f} °C, vorne {front:.1f} °C) — Heck rutscht / zu wenig Heck-Abstützung.",
@@ -80,15 +119,15 @@ def rule_tyre_temps(session, ctx):
              {"de": "Reifendruck hinten um 0,1 bar senken.",
               "en": "Lower rear tyre pressure by 0.1 bar."}],
             data={"direction": "rear_hot", "front": round(front, 1), "rear": round(rear, 1)}))
-    if abs(left - right) > 4:
+    if abs(left - right) > max(4.0, overall * 0.06):
         hot_de = "links" if left > right else "rechts"
         hot_en = "left" if left > right else "right"
         out.append(Finding(
-            "tyre_temp_side", "tyres", "medium",
+            "tyre_temp_side", "tyres", "low",
             {"de": f"Reifentemperatur links/rechts ungleich ({left:.1f} °C vs. {right:.1f} °C) — Strecke belastet eine Seite stärker.",
              "en": f"Left/right tyre temp imbalance ({left:.1f} °C vs. {right:.1f} °C) — the track loads one side more."},
-            [{"de": f"Druck auf der heißeren Seite ({hot_de}) um 0,1 bar senken.",
-              "en": f"Lower pressure on the hotter side ({hot_en}) by 0.1 bar."}],
+            [{"de": "Streckengeometrie (Kurvenrichtungen) — Hinweis, keine Setup-Änderung nötig.",
+              "en": "Track geometry (corner directions) — informational, no setup change needed."}],
             data={"hotter": "left" if left > right else "right",
                   "left": round(left, 1), "right": round(right, 1)}))
     # 1.1.0.1: Temperaturfenster je Achse, nur über die letzten 30 % der
@@ -109,11 +148,11 @@ def rule_tyre_temps(session, ctx):
         if len(sel) < 20:
             continue
         axle_avg = sum(sel) / len(sel)
-        if axle_avg < TYRE_IDEAL[0]:
+        if axle_avg < window[0]:
             state = "cold"
             change_de = "erhöhen"
             change_en = "raise"
-        elif axle_avg > TYRE_IDEAL[1]:
+        elif axle_avg > window[1]:
             state = "hot"
             change_de = "senken"
             change_en = "lower"
@@ -121,8 +160,8 @@ def rule_tyre_temps(session, ctx):
             continue
         out.append(Finding(
             "tyre_temp_window", "tyres", "medium",
-            {"de": f"{lbl_de} zu {'kalt' if state == 'cold' else 'heiß'} (Ø {axle_avg:.1f} °C in den letzten Runden, Ziel {TYRE_IDEAL[0]:.0f}–{TYRE_IDEAL[1]:.0f} °C).",
-             "en": f"{lbl_en} too {'cold' if state == 'cold' else 'hot'} (avg {axle_avg:.1f} °C over the last laps, target {TYRE_IDEAL[0]:.0f}–{TYRE_IDEAL[1]:.0f} °C)."},
+            {"de": f"{lbl_de} zu {'kalt' if state == 'cold' else 'heiß'} (Ø {axle_avg:.1f} °C in den letzten Runden, Ziel {window[0]:.0f}–{window[1]:.0f} °C).",
+             "en": f"{lbl_en} too {'cold' if state == 'cold' else 'hot'} (avg {axle_avg:.1f} °C over the last laps, target {window[0]:.0f}–{window[1]:.0f} °C)."},
             [{"de": f"Reifendruck {axle} um 0,1 bar {change_de}.",
               "en": f"{change_en.capitalize()} {axle} tyre pressure by 0.1 bar."}],
             data={"axle": axle, "state": state, "avg": round(axle_avg, 1)}))
@@ -396,6 +435,12 @@ SEVERITY_ORDER = {"high": 0, "medium": 1, "low": 2}
 
 def analyze(session, ctx=None):
     ctx = ctx or Ctx()
+    # 1.7.0: Fahrzeugname aus dem Coachlog-Meta (falls vorhanden)
+    if not getattr(ctx, "vehicle", ""):
+        try:
+            ctx.vehicle = (getattr(session, "meta", None) or {}).get("vehicle") or ""
+        except Exception:
+            pass
     findings = []
     # 1.1.0: kurvenweise Balance-Analyse geht vor; mit yaw-Kanälen ersetzt
     # sie die Lenkwinkel-/Aero-Heuristiken (desselbe Signale, echte Messung).
