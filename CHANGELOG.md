@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.5.2.1 (21.12.2026) — Trockenlauf-Protokoll sichtbar + als Datei
+
+- NEU Trockenlauf-Protokoll im Pitstop-Reiter: nach „Boxenstopp vorbereiten …“ (Trockenlauf) zeigt ein read-only-Feld die geplante Tastenfolge nummeriert mit Taste und Grund (z. B. „1. U — MFD öffnen“, „9. up — Tankmenge +5 L (Schritt 2/4)“)
+- Dieselbe Liste wird als r3e-coach-pitmenu-dryrun.log neben die Config-Datei geschrieben
+- Damit ist endlich sichtbar, was der Trockenlauf plant, bevor der Haken „Pit-Menü automatisch einstellen“ scharf schaltet
+
 ## 1.5.2.0 (20.12.2026) — Push-to-Talk-Taste systemweit + klarere Sprachmodul-Meldung
 
 - NEU konfigurierbare Push-to-Talk-Taste im Pitstop-Reiter (Feld „Push-to-Talk-Taste (systemweit, z. B. Buttonbox-Taste)"): beliebige Taste (z. B. f9, space, pause, scroll lock) wird global abgefragt — funktioniert auch, wenn das Coach-Fenster im Hintergrund oder in VR ist; Python-Bibliothek `keyboard` (optional, wird mit dem Installer gebündelt)
