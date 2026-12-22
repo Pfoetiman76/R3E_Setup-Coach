@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.8.0.3 (22.12.2026) — Titel: „AI generated"
+
+- CHANGE Fenstertitel jetzt „R3E Setup-Coach <Version> – AI generated" (statt „AI modified") auf Marcels Wunsch
+
 ## 1.8.0.2 (22.12.2026) — Mikro-Test-Crash diagnostizierbar + stummer Sprach-Bugfix
 
 - FIX Crash beim Mikro-Test-Button (Programm schloss sich ohne Meldung): Mikro-Test komplett abgesichert — jede Exception wird protokolliert und als Meldung angezeigt statt die App zu beenden
