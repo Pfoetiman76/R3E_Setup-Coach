@@ -159,8 +159,8 @@ def rule_tyre_temps(session, ctx):
                    if fwd else
                    [{"de": "Stabi vorne eine Stufe weicher und/oder Bremsbalance 1–2 % nach hinten (R3E-Menü: Fahrwerk/Bremsen).",
                      "en": "Soften the front anti-roll bar one step and/or move brake balance 1–2 % rearward (R3E menu: Suspension/Brakes)."},
-                    {"de": "Reifendruck vorne um 0,1 bar senken.",
-                     "en": "Lower front tyre pressure by 0.1 bar."}])
+                    {"de": "Reifendruck vorne um 10 kPa senken.",
+                     "en": "Lower front tyre pressure by 10 kPa."}])
         out.append(Finding(
             "tyre_temp_balance", "tyres", _sev,
             {"de": f"Vorderreifen deutlich heißer als Hinterreifen (vorne {front:.1f} °C, hinten {rear:.1f} °C) — die Vorderachse leistet deutlich mehr Arbeit (Traktion, Bremsen, Lenken; bei Fronttrieblern normal, sonst Front entlasten).",
@@ -174,8 +174,8 @@ def rule_tyre_temps(session, ctx):
              "en": f"Rear tyres much hotter than fronts (rear {rear:.1f} °C, front {front:.1f} °C) — rear sliding / not enough rear support."},
             [{"de": "Stabi hinten eine Stufe weicher (R3E-Menü: Fahrwerk).",
               "en": "Soften the rear anti-roll bar one step (R3E menu: Suspension)."},
-             {"de": "Reifendruck hinten um 0,1 bar senken.",
-              "en": "Lower rear tyre pressure by 0.1 bar."}],
+             {"de": "Reifendruck hinten um 10 kPa senken.",
+              "en": "Lower rear tyre pressure by 10 kPa."}],
             data={"direction": "rear_hot", "front": round(front, 1), "rear": round(rear, 1)}))
     if abs(left - right) > max(4.0, overall * 0.06):
         hot_de = "links" if left > right else "rechts"
@@ -220,8 +220,8 @@ def rule_tyre_temps(session, ctx):
             "tyre_temp_window", "tyres", "medium",
             {"de": f"{lbl_de} zu {'kalt' if state == 'cold' else 'heiß'} (Ø {axle_avg:.1f} °C in den letzten Runden, Ziel {window[0]:.0f}–{window[1]:.0f} °C).",
              "en": f"{lbl_en} too {'cold' if state == 'cold' else 'hot'} (avg {axle_avg:.1f} °C over the last laps, target {window[0]:.0f}–{window[1]:.0f} °C)."},
-            [{"de": f"Reifendruck {axle} um 0,1 bar {change_de}.",
-              "en": f"{change_en.capitalize()} {axle} tyre pressure by 0.1 bar."}],
+            [{"de": f"Reifendruck {axle} um 10 kPa {change_de}.",
+              "en": f"{change_en.capitalize()} {axle} tyre pressure by 10 kPa."}],
             data={"axle": axle, "state": state, "avg": round(axle_avg, 1)}))
     return out
 

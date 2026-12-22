@@ -42,8 +42,8 @@ LABELS = {
 
 UNITS = {
     "brake_bias": "%",
-    "pressure_front": "bar",
-    "pressure_rear": "bar",
+    "pressure_front": "kPa",
+    "pressure_rear": "kPa",
 }
 
 
@@ -65,6 +65,16 @@ def _unit(field):
     return UNITS.get(field, "")
 
 
+def _is_pressure(field):
+    return field in ("pressure_front", "pressure_rear")
+
+
+def _disp(field, v):
+    """Anzeigewert: Reifendruck intern bar, Anzeige kPa (1.8.0.1,
+    wie im R3E-Setup-Bildschirm)."""
+    return v * 100.0 if (_is_pressure(field) and v is not None) else v
+
+
 def _item(rule, severity, field, current, target, text):
     return {
         "rule": rule,
@@ -80,8 +90,8 @@ def _with_value(rule, severity, field, current, target, direction_de, direction_
                 reason_de, reason_en):
     unit = _unit(field)
     suffix = f" {unit}" if unit else ""
-    cur_s = f"{_fmt(current)}{suffix}"
-    tgt_s = f"{_fmt(target)}{suffix}"
+    cur_s = f"{_fmt(_disp(field, current))}{suffix}"
+    tgt_s = f"{_fmt(_disp(field, target))}{suffix}"
     label_de, label_en = _label(field, "de"), _label(field, "en")
     return _item(rule, severity, field, current, target,
                  {"de": f"{label_de}: {cur_s} → {tgt_s} ({direction_de}; Grund: {reason_de}).",
@@ -110,7 +120,7 @@ def _delta_advice(rule, severity, field, delta, reason_de, reason_en, values):
     """Zielfeld mit Einheit (Druck, Bremsbalance): Ziel = aktueller Wert + delta."""
     current = _num((values or {}).get(field))
     unit = _unit(field)
-    amount = _fmt(float(abs(delta)))
+    amount = _fmt(_disp(field, float(abs(delta))))
     word_de, word_en = ("erhöhen", "raise") if delta > 0 else ("senken", "lower")
     if current is not None:
         return _with_value(rule, severity, field, current, current + delta,
@@ -141,17 +151,14 @@ def _pressure_window_advice(rule, severity, state, tires, axle=None):
         current = _num((tires or {}).get(field))
         delta = +0.1 if state == "cold" else -0.1
         if current is not None:
-            out.append(_item(
-                rule, severity, field, current, current + delta,
-                {"de": f"{_label(field, 'de')}: {_fmt(current)} bar → {_fmt(current + delta)} bar "
-                       f"({words['de_word']} um 0,1 bar; {words['state_de']}).",
-                 "en": f"{_label(field, 'en')}: {_fmt(current)} bar → {_fmt(current + delta)} bar "
-                       f"({words['en_word']} by 0.1 bar; {words['state_en']})."}))
+            out.append(_with_value(rule, severity, field, current, current + delta,
+                                   f"{words['de_word']} um 10 kPa", f"{words['en_word']} by 10 kPa",
+                                   words["state_de"], words["state_en"]))
         else:
             out.append(_item(
                 rule, severity, field, None, None,
-                {"de": f"{_label(field, 'de')} um 0,1 bar {words['de_word']} ({words['state_de']}).",
-                 "en": f"{_label(field, 'en')} {words['en_word']} by 0.1 bar ({words['state_en']})."}))
+                {"de": f"{_label(field, 'de')} um 10 kPa {words['de_word']} ({words['state_de']}).",
+                 "en": f"{_label(field, 'en')} {words['en_word']} by 10 kPa ({words['state_en']})."}))
     return out
 
 
@@ -274,9 +281,9 @@ def build_advice(findings, chassis=None, tires=None, vehicle=None):
             hot_de = "links" if hot == "left" else "rechts"
             hot_en = "left" if hot == "left" else "right"
             out.append(_item(rule, sev, None, None, None,
-                             {"de": f"Reifendruck auf der heißeren Seite ({hot_de}) um 0,1 bar senken — "
+                             {"de": f"Reifendruck auf der heißeren Seite ({hot_de}) um 10 kPa senken — "
                                     f"die Strecke belastet diese Seite stärker.",
-                              "en": f"Lower tyre pressure on the hotter side ({hot_en}) by 0.1 bar — "
+                              "en": f"Lower tyre pressure on the hotter side ({hot_en}) by 10 kPa — "
                                     f"the track loads that side more."}))
         elif rule == "tyre_temp_window":
             out.extend(_pressure_window_advice(rule, sev, data.get("state", "hot"), tires,

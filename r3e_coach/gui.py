@@ -34,6 +34,7 @@ from .r3e_shared import R3EMemory
 from .strategy import DEFAULT_CONFIG as STRATEGY_DEFAULTS
 from .strategy import LiveStrategy, handoff_dict
 from .voice import (VoiceEngine, find_vosk_model, vosk_available,
+                    default_input_device,
                     INTENT_FUEL_STATUS, INTENT_TIRE_STATUS,
                     INTENT_RECOMMENDATION, INTENT_PREPARE_STOP,
                     INTENT_MANDATORY_ON, INTENT_MANDATORY_OFF,
@@ -77,6 +78,11 @@ LABELS = {
         "voice_ready": "Sprachsteuerung bereit — Button gedrückt halten und sprechen.",
         "voice_rec": "Aufnahme … jetzt sprechen",
         "voice_nocon": "Keine gültige Telemetrie — Frage im Rennen nochmal stellen.",
+        "voice_misunderstood": "Sprachbefehl nicht verstanden — bitte wiederholen.",
+        "voice_nothing_heard": "Nichts gehört — Mikrofon prüfen. Ton läuft über die VR: ist das VR-Mikrofon das Windows-Standardeingabegerät?",
+        "voice_mic_test": "Mikro-Test",
+        "voice_mic_ok": "Mikro-Test erkannt: {text}",
+        "voice_mic_fail": "Mikro-Test: nichts erkannt — Mikrofon prüfen (VR-Mikrofon als Windows-Standardeingabegerät einstellen).",
         "voice_menu_check": "Pit-Menü im Spiel automatisch einstellen (erst Trockenlauf prüfen!)",
         "pit_mfd_hint": "Pit-Menü = das Boxen-Menü im Spiel (Tankmenge, Reifenwahl). „Boxenstopp vorbereiten …“ stellt es über deine MFD-Tasten (U, J, Pfeile) ein. Trockenlauf (Standard): die Tastenfolge wird nur geplant und protokolliert — es geht nichts ans Spiel, du kannst in Ruhe prüfen, ob die Reihenfolge stimmt. Erst wenn sie passt, Haken setzen: dann tippt der Coach die Sequenz wirklich ins Spiel.",
         "voice_prep": "Boxenstopp vorbereitet: {liters} L, Reifen: {tires}",
@@ -197,6 +203,11 @@ LABELS = {
         "voice_ready": "Voice control ready — hold the button and speak.",
         "voice_rec": "Recording … speak now",
         "voice_nocon": "No valid telemetry — ask again while racing.",
+        "voice_misunderstood": "Speech command not understood — please repeat.",
+        "voice_nothing_heard": "Nothing heard — check the microphone. Audio runs via VR: is the VR mic the Windows default input device?",
+        "voice_mic_test": "Mic test",
+        "voice_mic_ok": "Mic test recognized: {text}",
+        "voice_mic_fail": "Mic test: nothing recognized — check the microphone (set the VR mic as Windows default input).",
         "voice_menu_check": "Set the in-game pit menu automatically (check the dry run first!)",
         "pit_mfd_hint": "Pit menu = the in-game pit stop menu (refuel, tires). 'Prepare pit stop …' sets it via your MFD keys (U, J, arrows). Dry run (default): the key sequence is only planned and logged — nothing is sent to the game, verify the order at your leisure. Only tick the box once it matches: then the coach really types the sequence in game.",
         "voice_prep": "Pit stop prepared: {liters} L, tires: {tires}",
@@ -573,6 +584,8 @@ class CoachGui(QMainWindow):
         # 1.4.0.0: Sprachsteuerung (VOSK optional) + M3 Pit-Menü
         self.voice_engine = VoiceEngine(find_vosk_model(),
                                         callback=self.voice_command_received)
+        # 1.8.0.1: Mikrofon-Diagnose (Windows-Standardeingabegeraet)
+        self._voice_mic_name = default_input_device()
         # 1.5.2.0: systemweiter Push-to-Talk-Hotkey (keyboard, optional)
         self._voice_kb = None
         self._voice_hotkey_key = None
@@ -802,6 +815,9 @@ class CoachGui(QMainWindow):
         self.voice_audio_btn = QPushButton(self.t["audio_test"])
         self.voice_audio_btn.clicked.connect(self._voice_audio_test)
         vgrid.addWidget(self.voice_audio_btn, 2, 3)
+        self.voice_mic_btn = QPushButton(self.t["voice_mic_test"])
+        self.voice_mic_btn.clicked.connect(self._voice_mic_test)
+        vgrid.addWidget(self.voice_mic_btn, 2, 4)
         self.pit_menu_check = QCheckBox(self.t["voice_menu_check"])
         self.pit_menu_check.setChecked(
             bool(self.config.get("pit_menu_enabled", False)))
@@ -859,9 +875,37 @@ class CoachGui(QMainWindow):
         else:
             self.voice_last_label.setText(self.t["audio_no_tts"])
 
+    def _voice_mic_test(self):
+        """1.8.0.1: 3 Sekunden aufnehmen, erkannten Text VORlesen."""
+        if not self.voice_engine.available():
+            self._voice_answer(self.t["voice_off"])
+            return
+        if not self.voice_engine.begin_utterance():
+            self._voice_answer(self.t["voice_mic_fail"])
+            return
+        self._voice_beep()
+        self.voice_btn.setEnabled(False)
+        self.voice_mic_btn.setEnabled(False)
+        QTimer.singleShot(3000, self._voice_mic_test_finish)
+
+    def _voice_mic_test_finish(self):
+        cb = self.voice_engine.callback
+        self.voice_engine.callback = self._voice_mic_test_result
+        self.voice_engine.end_utterance()
+        self.voice_engine.callback = cb
+        self.voice_btn.setEnabled(True)
+        self.voice_mic_btn.setEnabled(True)
+
+    def _voice_mic_test_result(self, cmd, text):
+        if text:
+            self._voice_answer(self.t["voice_mic_ok"].format(text=text))
+        else:
+            self._voice_answer(self.t["voice_mic_fail"])
+
     def _voice_state_text(self):
         if self.voice_engine.available():
-            return self.t["voice_ready"] + " " + self._voice_tts_info
+            mic = (" — Mikro: %s" % self._voice_mic_name) if self._voice_mic_name else ""
+            return self.t["voice_ready"] + mic + " " + self._voice_tts_info
         if not vosk_available():
             return self.t["voice_off"]
         return self.t["voice_no_model"]
@@ -1057,6 +1101,8 @@ class CoachGui(QMainWindow):
             except Exception:
                 pass
         if cmd is None:
+            # 1.8.0.1: hörbares Feedback statt stiller Text (VR!)
+            self._voice_answer(t["voice_misunderstood"] if text else self.t["voice_nothing_heard"])
             return
         t = self.t
         if cmd.intent == INTENT_FUEL_STATUS:

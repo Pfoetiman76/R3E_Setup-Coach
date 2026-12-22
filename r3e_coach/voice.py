@@ -148,6 +148,22 @@ def vosk_available():
         return False
 
 
+def default_input_device():
+    """1.8.0.1: Name des Windows-Standard-Eingabegeraets (Mikrofon-Diagnose,
+    z. B. 'Microphone (VR-Headset)'). None, wenn nicht ermittelbar."""
+    try:
+        import sounddevice as sd
+        idx = sd.default.device[0]
+        info = sd.query_devices(idx)
+        name = info.get("name") if isinstance(info, dict) else None
+        if not name and idx is not None:
+            info = sd.query_devices(idx, kind="input")
+            name = info.get("name")
+        return name
+    except Exception:
+        return None
+
+
 def find_vosk_model(search_dirs=None):
     """Sucht ein VOSK-Modell (Ordner vosk-model-small-de-*) in den
     üblichen Orten: übergebene Liste, App-Ordner, Config-Ordner,

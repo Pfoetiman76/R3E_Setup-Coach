@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.8.0.1 (22.12.2026) — Reifendruck in kPa + Sprachsteuerung hörbar diagnostizierbar
+
+- FIX Reifendruck jetzt überall in **kPa** wie im R3E-Setup-Bildschirm (intern bleibt bar gespeichert, Anzeige ×100, z. B. „173 kPa → 163 kPa, senken um 10 kPa")
+- FIX Sprachsteuerung „passiert nichts": unverstandene/leere Eingabe war STILL (nur unsichtbarer Text im Reiter) — jetzt per TTS hörbar: „Sprachbefehl nicht verstanden — bitte wiederholen" bzw. „Nichts gehört — Mikrofon prüfen"
+- NEU Button „Mikro-Test": nimmt 3 Sekunden auf und liest den erkannten Text vor — damit hörst du sofort, ob das Mikrofon (VR!) überhaupt ankommt
+- Statuszeile zeigt das Windows-Standard-Eingabegerät („— Mikro: <Name>") — wenn dort nicht dein VR-Mikro steht, ist das die Ursache
+- Ursachen-Verdacht aus der Ferne: Piep kam an (Ausgabe OK), aber die Erkennung lieferte nichts — vermutlich nimmt der Coach das falsche Eingabegerät auf
+
 ## 1.8.0.0 (21.12.2026) — 3-Stufen-Modell: Auto → Klasse → sicherer Fallback
 
 - NEU Fahrzeugklassen-Eintrag GT3/GTR3 aus Setup-Screenshots (Ford Mustang GT3 EVO DTM): Stabi, Sturz, Reifendruck, Bremsbalance, Bodenfreiheit vorn/hinten, Heckflügel und Elektronik (TC/ABS) einstellbar — KEIN Frontflügel (Feld wird gefiltert)
