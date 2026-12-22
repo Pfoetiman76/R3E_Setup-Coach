@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.8.0.2 (22.12.2026) — Mikro-Test-Crash diagnostizierbar + stummer Sprach-Bugfix
+
+- FIX Crash beim Mikro-Test-Button (Programm schloss sich ohne Meldung): Mikro-Test komplett abgesichert — jede Exception wird protokolliert und als Meldung angezeigt statt die App zu beenden
+- NEU Fehler-Log `r3e-coach-error.log` neben der Config: schreibt ab jetzt auch bei NATIVEN Abstürzen (PortAudio/VOSK/Qt) einen Traceback aller Threads (faulthandler) — die Ursache ist nachlesbar statt nur „Programm weg“
+- NEU Audio-/VOSK-Fehler in voice.py (Aufnahme starten/schließen, Erkennung) landen im selben Log statt still zu verschwinden
+- FIX Sprach-Antworten bei unverstandenem Befehl blieben STILL: `t`-Variable wurde vor ihrer Definition benutzt (NameError, vom Callback verschluckt) — jetzt kommt hörbar „Sprachbefehl nicht verstanden“ wie beabsichtigt
+
 ## 1.8.0.1 (22.12.2026) — Reifendruck in kPa + Sprachsteuerung hörbar diagnostizierbar
 
 - FIX Reifendruck jetzt überall in **kPa** wie im R3E-Setup-Bildschirm (intern bleibt bar gespeichert, Anzeige ×100, z. B. „173 kPa → 163 kPa, senken um 10 kPa")
