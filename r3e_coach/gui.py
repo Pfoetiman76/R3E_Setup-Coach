@@ -538,7 +538,7 @@ class CoachGui(QMainWindow):
         self._update_signals.done.connect(self._on_update_done)
         self._update_signals.failed.connect(self._on_update_error)
         self.setWindowTitle(
-            f"{self.t['title']} {__version__} – AI modified")
+            f"{self.t['title']} {__version__} – AI generated")
         self.resize(880, 640)
 
         # 1.5.3.0-Hotfix: MFD-Controller VOR dem Tab-Bau anlegen
