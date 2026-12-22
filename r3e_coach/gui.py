@@ -876,23 +876,32 @@ class CoachGui(QMainWindow):
             self.voice_last_label.setText(self.t["audio_no_tts"])
 
     def _voice_mic_test(self):
-        """1.8.0.1: 3 Sekunden aufnehmen, erkannten Text VORlesen."""
-        if not self.voice_engine.available():
-            self._voice_answer(self.t["voice_off"])
-            return
-        if not self.voice_engine.begin_utterance():
-            self._voice_answer(self.t["voice_mic_fail"])
-            return
-        self._voice_beep()
-        self.voice_btn.setEnabled(False)
-        self.voice_mic_btn.setEnabled(False)
-        QTimer.singleShot(3000, self._voice_mic_test_finish)
+        """1.8.0.1: 3 Sekunden aufnehmen, erkannten Text VORlesen.
+        1.8.0.2: komplett abgesichert, Fehler landen im Error-Log."""
+        try:
+            if not self.voice_engine.available():
+                self._voice_answer(self.t["voice_off"])
+                return
+            if not self.voice_engine.begin_utterance():
+                self._voice_answer(self.t["voice_mic_fail"])
+                return
+            self._voice_beep()
+            self.voice_btn.setEnabled(False)
+            self.voice_mic_btn.setEnabled(False)
+            QTimer.singleShot(3000, self._voice_mic_test_finish)
+        except Exception as _exc:
+            log_exception("Mikro-Test", _exc)
+            self.voice_mic_btn.setEnabled(True)
+            self._voice_answer("Mikro-Test abgebrochen: %s" % _exc)
 
     def _voice_mic_test_finish(self):
-        cb = self.voice_engine.callback
-        self.voice_engine.callback = self._voice_mic_test_result
-        self.voice_engine.end_utterance()
-        self.voice_engine.callback = cb
+        try:
+            cb = self.voice_engine.callback
+            self.voice_engine.callback = self._voice_mic_test_result
+            self.voice_engine.end_utterance()
+            self.voice_engine.callback = cb
+        except Exception as _exc:
+            log_exception("Mikro-Test Ende", _exc)
         self.voice_btn.setEnabled(True)
         self.voice_mic_btn.setEnabled(True)
 
@@ -1093,6 +1102,7 @@ class CoachGui(QMainWindow):
 
     def voice_command_received(self, cmd, text):
         """Callback aus VoiceEngine (GUI-Thread): Intent ausführen."""
+        t = self.t
         self.voice_heard_label.setText(text or self.t["voice_none"])
         # 1.6.1.0: Gesagtes per TTS wiederholen (vor der Antwort)
         if cmd is not None and text and self._tts is not None:
@@ -1102,6 +1112,7 @@ class CoachGui(QMainWindow):
                 pass
         if cmd is None:
             # 1.8.0.1: hörbares Feedback statt stiller Text (VR!)
+            # 1.8.0.2 FIX: t war hier noch nicht definiert (NameError)
             self._voice_answer(t["voice_misunderstood"] if text else self.t["voice_nothing_heard"])
             return
         t = self.t
@@ -1803,6 +1814,7 @@ class CoachGui(QMainWindow):
 
 
 def main_gui(lang="de"):
+    _enable_crash_log()  # 1.8.0.2: Absturz-Ursachen protokollieren
     app = QApplication(sys.argv)
     apply_theme(app)
     icon = _app_icon()
@@ -1812,3 +1824,49 @@ def main_gui(lang="de"):
     window.show()
     window.reload_setups()
     sys.exit(app.exec())
+
+
+def crash_log_path():
+    """1.8.0.2: Fehler-Logdatei neben der Config (Exe-Ordner bzw. Home)."""
+    try:
+        return Path(default_config_path()).parent / "r3e-coach-error.log"
+    except Exception:
+        return Path.home() / "r3e-coach-error.log"
+
+
+def log_exception(context, exc):
+    """1.8.0.2: Exception mit Traceback ins Fehler-Log schreiben."""
+    try:
+        import traceback
+        with open(crash_log_path(), "a", encoding="utf-8") as fh:
+            fh.write("\n[%s] %s: %s\n%s" % (
+                time.strftime("%Y-%m-%d %H:%M:%S"), context, exc,
+                traceback.format_exc()))
+    except Exception:
+        pass
+
+
+def _enable_crash_log():
+    """1.8.0.2: faulthandler + excepthook in r3e-coach-error.log.
+    Schreibt auch bei NATIVEN Abstuerzen (PortAudio/VOSK/Qt) einen
+    Traceback aller Threads, damit 'Programm schliesst sich' dienbar wird."""
+    try:
+        import faulthandler
+        fh = open(crash_log_path(), "a", encoding="utf-8")
+        fh.write("\n==== Coach-Start %s (v%s) ====\n" % (
+            time.strftime("%Y-%m-%d %H:%M:%S"), __version__))
+        fh.flush()
+        faulthandler.enable(file=fh, all_threads=True)
+
+        def _hook(etype, value, tb):
+            try:
+                import traceback as _tb
+                fh.write("\nUnbehandelter Fehler:\n")
+                _tb.print_exception(etype, value, tb, file=fh)
+                fh.flush()
+            except Exception:
+                pass
+
+        sys.excepthook = _hook
+    except Exception:
+        pass
