@@ -21,6 +21,21 @@ Pflichtboxenstop an/aus, Abbrechen.
 
 import os
 import re
+import time
+
+
+def _log_voice_error(context, exc):
+    """1.8.0.2: Audio/VOSK-Fehler ins Fehler-Log neben der Config
+    schreiben (gui importiert voice — daher eigener Mini-Logger)."""
+    try:
+        from .bridge_config import default_config_path
+        from pathlib import Path
+        path = Path(default_config_path()).parent / "r3e-coach-error.log"
+        with open(path, "a", encoding="utf-8") as fh:
+            fh.write("\n[%s] voice/%s: %r\n" % (
+                time.strftime("%Y-%m-%d %H:%M:%S"), context, exc))
+    except Exception:
+        pass
 
 # ausgeschriebene Zahlen bis 99 (Ziffern erkennt der Parser separat)
 _NUM_WORDS = {
@@ -252,7 +267,8 @@ class VoiceEngine:
                 channels=1, callback=_cb, device=self.device)
             self._stream.start()
             return True
-        except Exception:
+        except Exception as _exc:
+            _log_voice_error("begin_utterance", _exc)
             self._stream = None
             return False
 
@@ -263,8 +279,8 @@ class VoiceEngine:
             try:
                 self._stream.stop()
                 self._stream.close()
-            except Exception:
-                pass
+            except Exception as _exc:
+                _log_voice_error("stream close", _exc)
             self._stream = None
             try:
                 data = b"".join(self._frames)
@@ -275,13 +291,14 @@ class VoiceEngine:
                     else:
                         res = _json.loads(self._recognizer.FinalResult())
                     text = (res.get("text") or "").strip()
-            except Exception:
+            except Exception as _exc:
+                _log_voice_error("erkennung", _exc)
                 text = None
         self._frames = []
         cmd = parse_command(text) if text else None
         if self.callback:
             try:
                 self.callback(cmd, text)
-            except Exception:
-                pass
+            except Exception as _exc:
+                _log_voice_error("callback", _exc)
         return text
