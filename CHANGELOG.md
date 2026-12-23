@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.8.0.5 (23.12.2026) — Update-Suche im Hintergrund
+
+- NEU Der Coach sucht jetzt alle 30 Minuten im Hintergrund nach Updates — der „Update installieren"-Button erscheint von selbst, ohne die App vorher schließen und neu starten zu müssen
+- Der Download läuft weiterhin im Hintergrund; nur für den eigentlichen Tausch der Exe startet die App kurz automatisch neu (Windows sperrt laufende Exe-Dateien)
+
 ## 1.8.0.4 (23.12.2026) — TTS: Stimmen-Scan über alle Engines
 
 - FIX Sprachausgabe stumm trotz „TTS: sapi, 0 Stimmen": der Coach probiert jetzt alle TTS-Engines (sapi, winrt, …) und nimmt die erste mit Stimmen — die winrt-Engine sieht die modernen Windows-OneCore-Stimmen, die der alten sapi-Engine fehlen

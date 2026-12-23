@@ -570,6 +570,12 @@ class CoachGui(QMainWindow):
         self.rec_poll.timeout.connect(self._poll_recorder)
         QTimer.singleShot(0, self._auto_start_recording)
         QTimer.singleShot(0, self._check_update)
+        # 1.8.0.5: Update-Suche periodisch im Hintergrund (alle 30 min),
+        # damit neue Versionen ohne App-Neustart auffallen
+        self.update_poll = QTimer(self)
+        self.update_poll.setInterval(30 * 60 * 1000)
+        self.update_poll.timeout.connect(self._auto_check_update)
+        self.update_poll.start()
         # 1.0.0 (Schritt B): Pitstop-Strategie mit eigenem 1-Hz-Poll
         str_cfg = dict(STRATEGY_DEFAULTS)
         str_cfg["mandatory_pitstop"] = bool(self.config.get("pit_mandatory",
@@ -1786,6 +1792,12 @@ class CoachGui(QMainWindow):
 
     def _show(self, text):
         self.output.setPlainText(text)
+
+    def _auto_check_update(self):
+        """1.8.0.5: periodische Update-Suche — nur solange kein
+        Update bekannt ist (Button erscheint dann von selbst)."""
+        if self.update_info is None:
+            self._check_update()
 
     def _check_update(self):
         try:
