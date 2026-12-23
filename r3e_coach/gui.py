@@ -83,6 +83,8 @@ LABELS = {
         "voice_mic_test": "Mikro-Test",
         "voice_mic_ok": "Mikro-Test erkannt: {text}",
         "voice_mic_fail": "Mikro-Test: nichts erkannt — Mikrofon prüfen (VR-Mikrofon als Windows-Standardeingabegerät einstellen).",
+        "voice_mic_label": "Mikrofon:",
+        "voice_mic_default": "Windows-Standard",
         "voice_menu_check": "Pit-Menü im Spiel automatisch einstellen (erst Trockenlauf prüfen!)",
         "pit_mfd_hint": "Pit-Menü = das Boxen-Menü im Spiel (Tankmenge, Reifenwahl). „Boxenstopp vorbereiten …“ stellt es über deine MFD-Tasten (U, J, Pfeile) ein. Trockenlauf (Standard): die Tastenfolge wird nur geplant und protokolliert — es geht nichts ans Spiel, du kannst in Ruhe prüfen, ob die Reihenfolge stimmt. Erst wenn sie passt, Haken setzen: dann tippt der Coach die Sequenz wirklich ins Spiel.",
         "voice_prep": "Boxenstopp vorbereitet: {liters} L, Reifen: {tires}",
@@ -208,6 +210,8 @@ LABELS = {
         "voice_mic_test": "Mic test",
         "voice_mic_ok": "Mic test recognized: {text}",
         "voice_mic_fail": "Mic test: nothing recognized — check the microphone (set the VR mic as Windows default input).",
+        "voice_mic_label": "Microphone:",
+        "voice_mic_default": "Windows default",
         "voice_menu_check": "Set the in-game pit menu automatically (check the dry run first!)",
         "pit_mfd_hint": "Pit menu = the in-game pit stop menu (refuel, tires). 'Prepare pit stop …' sets it via your MFD keys (U, J, arrows). Dry run (default): the key sequence is only planned and logged — nothing is sent to the game, verify the order at your leisure. Only tick the box once it matches: then the coach really types the sequence in game.",
         "voice_prep": "Pit stop prepared: {liters} L, tires: {tires}",
@@ -592,6 +596,8 @@ class CoachGui(QMainWindow):
                                         callback=self.voice_command_received)
         # 1.8.0.1: Mikrofon-Diagnose (Windows-Standardeingabegeraet)
         self._voice_mic_name = default_input_device()
+        # 1.8.0.6: gewaehltes Mikrofon aus der Config anwenden
+        self._voice_apply_mic_config()
         # 1.5.2.0: systemweiter Push-to-Talk-Hotkey (keyboard, optional)
         self._voice_kb = None
         self._voice_hotkey_key = None
@@ -638,6 +644,7 @@ class CoachGui(QMainWindow):
             except Exception:
                 pass
             _seen = []
+            log_info("TTS: availableEngines=%r" % (_engines,))
             for _name in _engines + ["sapi", "winrt"]:
                 if not _name or _name in _seen:
                     continue
@@ -645,8 +652,10 @@ class CoachGui(QMainWindow):
                 try:
                     _cand = QTextToSpeech(_name)
                     _voices = list(_cand.voices())
-                except Exception:
+                except Exception as _exc:
+                    log_exception("TTS engine " + str(_name), _exc)
                     continue
+                log_info("TTS-Engine %r: %d Stimmen" % (_name, len(_voices)))
                 if not _voices:
                     continue
                 _de = None
@@ -850,6 +859,29 @@ class CoachGui(QMainWindow):
         self.voice_mic_btn = QPushButton(self.t["voice_mic_test"])
         self.voice_mic_btn.clicked.connect(self._voice_mic_test)
         vgrid.addWidget(self.voice_mic_btn, 2, 4)
+        # 1.8.0.6: Mikrofon-Auswahl — Virtual Desktop & Co. setzen gern
+        # ihr virtuelles Geraet als Windows-Standard; hier fest waehlbar
+        vgrid.addWidget(QLabel(self.t["voice_mic_label"]), 2, 5)
+        self.voice_mic_combo = QComboBox()
+        self.voice_mic_combo.addItem(self.t["voice_mic_default"])
+        self._voice_input_devices = []
+        try:
+            import sounddevice as _sd
+            for _i, _d in enumerate(_sd.query_devices()):
+                if _d.get("max_input_channels", 0) > 0:
+                    self._voice_input_devices.append((_i, _d["name"]))
+                    self.voice_mic_combo.addItem(_d["name"])
+        except Exception:
+            self._voice_input_devices = []
+        _want = str(self.config.get("voice_input_device", "") or "")
+        if _want:
+            for _j, (_idx, _nm) in enumerate(self._voice_input_devices):
+                if _nm == _want:
+                    self.voice_mic_combo.setCurrentIndex(_j + 1)
+                    break
+        self.voice_mic_combo.currentIndexChanged.connect(
+            self._voice_mic_changed)
+        vgrid.addWidget(self.voice_mic_combo, 2, 6)
         self.pit_menu_check = QCheckBox(self.t["voice_menu_check"])
         self.pit_menu_check.setChecked(
             bool(self.config.get("pit_menu_enabled", False)))
@@ -942,6 +974,47 @@ class CoachGui(QMainWindow):
             self._voice_answer(self.t["voice_mic_ok"].format(text=text))
         else:
             self._voice_answer(self.t["voice_mic_fail"])
+
+    def _voice_mic_changed(self, index):
+        """1.8.0.6: Mikrofon-Auswahl uebernehmen und in der Config merken."""
+        if not hasattr(self, "voice_engine"):
+            return  # Signal feuert schon beim Tab-Bau, Engine fehlt noch
+        devs = getattr(self, "_voice_input_devices", None) or []
+        if index > 0 and index <= len(devs):
+            dev_idx, name = devs[index - 1]
+            self.voice_engine.device = dev_idx
+            self._voice_mic_name = name
+            saved = name
+        else:
+            self.voice_engine.device = None
+            self._voice_mic_name = default_input_device()
+            saved = ""
+        try:
+            path = self._config_path or default_config_path()
+            data = load_gui_config(path)[0]
+            from .bridge_config import save_config
+            data["voice_input_device"] = saved
+            save_config(path, data)
+            self._config_path = path
+        except Exception:
+            pass
+        try:
+            self.voice_status_label.setText(self._voice_state_text())
+        except Exception:
+            pass
+
+    def _voice_apply_mic_config(self):
+        """1.8.0.6: gespeichertes Mikrofon beim Start anwenden."""
+        want = str(self.config.get("voice_input_device", "") or "")
+        self.voice_engine.device = None
+        self._voice_mic_name = default_input_device()
+        if not want:
+            return
+        for idx, name in getattr(self, "_voice_input_devices", None) or []:
+            if name == want:
+                self.voice_engine.device = idx
+                self._voice_mic_name = name
+                return
 
     def _voice_state_text(self):
         if self.voice_engine.available():
@@ -1880,6 +1953,16 @@ def log_exception(context, exc):
             fh.write("\n[%s] %s: %s\n%s" % (
                 time.strftime("%Y-%m-%d %H:%M:%S"), context, exc,
                 traceback.format_exc()))
+    except Exception:
+        pass
+
+
+def log_info(msg):
+    """1.8.0.6: Diagnose-Zeile ins Fehler-Log schreiben."""
+    try:
+        with open(crash_log_path(), "a", encoding="utf-8") as fh:
+            fh.write("[%s] %s\n" % (
+                time.strftime("%Y-%m-%d %H:%M:%S"), msg))
     except Exception:
         pass
 
