@@ -116,6 +116,10 @@ class Ctx:
     balance_os_r: float = 0.10          # rad/s Gierrate über kinematischer -> Übersteuern
     balance_axle_wear_spread: float = 0.05   # Rest-Grip-Differenz Vorder-/Hinterachse
     balance_side_wear_spread: float = 0.04   # Rest-Grip-Differenz links/rechts je Achse
+    # 1.7.1: gelernte Reifenfenster je Achse aus der Profil-Datenbank
+    # (profile.py): {"front": (lo, hi), "rear": (lo, hi), "sessions": N}.
+    # Setzt die GUI vor analyze(); ueberschreibt hier das Festfenster.
+    tyre_windows: dict = field(default_factory=dict)
 
 
 def _running_mask(session, min_speed):
@@ -149,6 +153,9 @@ def rule_tyre_temps(session, ctx):
     vehicle = (getattr(ctx, "vehicle", "") or "").lower()
     window = tyre_window(vehicle)
     fwd = is_fwd(vehicle)
+    # 1.7.1: gelernte Achs-Fenster (Profil-Datenbank) schlagen das
+    # Festfenster, wenn vorhanden (profile.windows()).
+    learned = getattr(ctx, "tyre_windows", None) or {}
     # 1.7.0: relative Schwelle statt fix 5 °C — niedrige Temperaturniveaus
     # (kleine Autos, kuehle Strecken) schlagen sonst immer fehl.
     spread = max(5.0, overall * 0.08)
@@ -206,23 +213,32 @@ def rule_tyre_temps(session, ctx):
         if len(sel) < 20:
             continue
         axle_avg = sum(sel) / len(sel)
-        if axle_avg < window[0]:
+        win = learned.get(axle) or window
+        if axle_avg < win[0]:
             state = "cold"
             change_de = "erhöhen"
             change_en = "raise"
-        elif axle_avg > window[1]:
+        elif axle_avg > win[1]:
             state = "hot"
             change_de = "senken"
             change_en = "lower"
         else:
             continue
+        if learned:
+            src_de = f" (gelernt aus {learned.get('sessions', 0)} eigenen Sessionen)"
+            src_en = f" (learned from {learned.get('sessions', 0)} of your own sessions)"
+        else:
+            src_de = ""
+            src_en = ""
         out.append(Finding(
             "tyre_temp_window", "tyres", "medium",
-            {"de": f"{lbl_de} zu {'kalt' if state == 'cold' else 'heiß'} (Ø {axle_avg:.1f} °C in den letzten Runden, Ziel {window[0]:.0f}–{window[1]:.0f} °C).",
-             "en": f"{lbl_en} too {'cold' if state == 'cold' else 'hot'} (avg {axle_avg:.1f} °C over the last laps, target {window[0]:.0f}–{window[1]:.0f} °C)."},
+            {"de": f"{lbl_de} zu {'kalt' if state == 'cold' else 'heiß'} (Ø {axle_avg:.1f} °C in den letzten Runden, Ziel {win[0]:.0f}–{win[1]:.0f} °C{src_de}).",
+             "en": f"{lbl_en} too {'cold' if state == 'cold' else 'hot'} (avg {axle_avg:.1f} °C over the last laps, target {win[0]:.0f}–{win[1]:.0f} °C{src_en})."},
             [{"de": f"Reifendruck {axle} um 10 kPa {change_de}.",
               "en": f"{change_en.capitalize()} {axle} tyre pressure by 10 kPa."}],
-            data={"axle": axle, "state": state, "avg": round(axle_avg, 1)}))
+            data={"axle": axle, "state": state, "avg": round(axle_avg, 1),
+                  "window": [round(win[0], 1), round(win[1], 1)],
+                  "learned": bool(learned)}))
     return out
 
 
