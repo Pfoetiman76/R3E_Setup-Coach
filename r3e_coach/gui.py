@@ -649,6 +649,11 @@ class CoachGui(QMainWindow):
                 if not _name or _name in _seen:
                     continue
                 _seen.append(_name)
+                # 1.8.1.2: 'mock' ist Qts Test-Engine - meldet immer 2
+                # Fake-Stimmen, spricht aber nichts. Nie auswaehlen!
+                if _name == "mock":
+                    log_info("TTS-Engine 'mock' (Qt-Test) uebersprungen")
+                    continue
                 try:
                     _cand = QTextToSpeech(_name)
                     # 1.8.0.7: Qt >= 6.8 nennt die Methode availableVoices()

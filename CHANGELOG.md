@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.8.1.2 (23.12.2026) — Fix: TTS waehlte die stumme mock-Engine
+
+- FIX Die Sprachausgabe blieb stumm, obwohl der Engine-Scan jetzt Stimmen fand: Qts Test-Engine 'mock' meldet immer 2 Fake-Stimmen und wurde als erste Engine mit Stimmen gewaehlt — sie erzeugt aber keinen Ton. Die mock-Engine wird jetzt uebersprungen (im Log vermerkt), es gewinnt sapi oder winrt mit echten Stimmen.
+
 ## 1.8.1.1 (23.12.2026) — Fix: Absturz beim Start (Entry-Script-Kollision)
 
 - FIX Die App stürzte nach der Installation beim Start ab ("cannot import name 'main_gui' from 'r3e_coach_gui'"): PyInstaller normalisiert das Entry-Script r3e-coach-gui.py zum Modulnamen r3e_coach_gui, der mit dem Paket-Modul r3e_coach.gui kollidiert — bei aktuellen PyInstaller-Versionen überschattete das Entry-Script das echte gui-Modul
