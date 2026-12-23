@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.8.0.4 (23.12.2026) — TTS: Stimmen-Scan über alle Engines
+
+- FIX Sprachausgabe stumm trotz „TTS: sapi, 0 Stimmen": der Coach probiert jetzt alle TTS-Engines (sapi, winrt, …) und nimmt die erste mit Stimmen — die winrt-Engine sieht die modernen Windows-OneCore-Stimmen, die der alten sapi-Engine fehlen
+- Deutsche Stimme wird bevorzugt, Lautstärke auf 100 %
+- Neue klare Meldung, wenn Windows wirklich gar keine Stimme hat: „TTS: keine Stimme gefunden - Windows: Einstellungen, Zeit und Sprache, Sprache Deutsch, Sprachoptionen, Stimme hinzufügen"
+
 ## 1.8.0.3 (22.12.2026) — Titel: „AI generated"
 
 - CHANGE Fenstertitel jetzt „R3E Setup-Coach <Version> – AI generated" (statt „AI modified") auf Marcels Wunsch
