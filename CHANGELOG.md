@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.8.1.1 (23.12.2026) — Fix: Absturz beim Start (Entry-Script-Kollision)
+
+- FIX Die App stürzte nach der Installation beim Start ab ("cannot import name 'main_gui' from 'r3e_coach_gui'"): PyInstaller normalisiert das Entry-Script r3e-coach-gui.py zum Modulnamen r3e_coach_gui, der mit dem Paket-Modul r3e_coach.gui kollidiert — bei aktuellen PyInstaller-Versionen überschattete das Entry-Script das echte gui-Modul
+- Das Entry-Script heisst jetzt coach_gui_entry.py (kollidierungsfrei mit allen r3e_coach-Modulen); Workflows und build_exe.bat umgestellt
+
 ## 1.8.1.0 (23.12.2026) — Profil-Datenbank: gelernte Reifen-Warmwerte
 
 - NEU Der Coach lernt aus jeder analysierten Session die Reifen-Warmwerte je Auto (letzte 30 % der Session, nur rollende Samples, Vorder-/Hinterachse getrennt) und speichert sie in tyre_profiles.json neben den anderen Dateien
