@@ -623,22 +623,48 @@ class CoachGui(QMainWindow):
         self._voice_tts_info = "TTS: keine Stimme gefunden"
         try:
             from PySide6.QtTextToSpeech import QTextToSpeech
-            self._tts = QTextToSpeech()
-            # 1.6.2.0: TTS-Diagnose — Engine und Stimmen zaehlen
-            _eng = []
-            _voices = []
+            # 1.8.0.4: Engine-Scan — sapi kann 0 Stimmen melden, obwohl
+            # Windows OneCore-Stimmen hat (winrt-Engine sieht sie).
+            # Beste Engine mit Stimmen gewinnt, deutsche Stimme bevorzugt.
+            _engines = []
             try:
-                _eng = list(QTextToSpeech.availableEngines())
+                _engines = list(QTextToSpeech.availableEngines())
             except Exception:
                 pass
-            try:
-                _voices = list(self._tts.voices())
-            except Exception:
-                pass
-            if self._tts is not None and _voices:
-                self._tts.setVoice(_voices[0])
-            self._voice_tts_info = "TTS: %s, %d Stimmen" % (
-                (_eng and _eng[0]) or "unbekannt", len(_voices))
+            _seen = []
+            for _name in _engines + ["sapi", "winrt"]:
+                if not _name or _name in _seen:
+                    continue
+                _seen.append(_name)
+                try:
+                    _cand = QTextToSpeech(_name)
+                    _voices = list(_cand.voices())
+                except Exception:
+                    continue
+                if not _voices:
+                    continue
+                _de = None
+                for v in _voices:
+                    try:
+                        if str(v.locale().name()).startswith("de"):
+                            _de = v
+                            break
+                    except Exception:
+                        pass
+                try:
+                    _cand.setVolume(1.0)
+                except Exception:
+                    pass
+                _cand.setVoice(_de or _voices[0])
+                self._tts = _cand
+                self._voice_tts_info = "TTS: %s, %d Stimmen" % (
+                    _name, len(_voices))
+                break
+            if self._tts is None:
+                self._voice_tts_info = (
+                    "TTS: keine Stimme gefunden - Windows: Einstellungen, "
+                    "Zeit und Sprache, Sprache Deutsch, Sprachoptionen, "
+                    "Stimme hinzufuegen")
         except Exception:
             self._tts = None
         self.str_poll.start()
