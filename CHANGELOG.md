@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.8.1.0 (23.12.2026) — Profil-Datenbank: gelernte Reifen-Warmwerte
+
+- NEU Der Coach lernt aus jeder analysierten Session die Reifen-Warmwerte je Auto (letzte 30 % der Session, nur rollende Samples, Vorder-/Hinterachse getrennt) und speichert sie in tyre_profiles.json neben den anderen Dateien
+- Ab 3 Sessionen je Auto ersetzt das gelernte Achs-Fenster das feste Kalibrierungsfenster — der Reifen-Check bewertet dann gegen deine eigenen Warmwerte (Meldung: "Ziel X–Y °C (gelernt aus N eigenen Sessionen)")
+- Vorder- und Hinterachse bekommen getrennte Fenster (bei Fronttrieblern wie dem Clio lag das alte Sammelfenster deshalb so weit auseinander)
+- Zu uneinheitliche Sessionen (Streuung der Achs-Mittel > 12 °C) verhindern ein gelerntes Fenster — dann bleibt das Festfenster
+- Ohne Fahrzeugname im Log oder bei zu kurzen Sessionen passiert nichts (Festfenster bleibt)
+
 ## 1.8.0.7 (23.12.2026) — TTS-Fix: Qt-6.8-API
 
 - FIX Sprachausgabe fand nie Stimmen: ab Qt 6.8 heißt die Methode voices() nicht mehr so, sondern availableVoices() (locale-gefiltert) bzw. allVoices() — der Engine-Scan rief die alte Methode auf und brach bei jeder Engine mit AttributeError ab (im r3e-coach-error.log sichtbar)
