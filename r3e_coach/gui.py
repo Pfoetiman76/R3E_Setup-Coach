@@ -651,7 +651,25 @@ class CoachGui(QMainWindow):
                 _seen.append(_name)
                 try:
                     _cand = QTextToSpeech(_name)
-                    _voices = list(_cand.voices())
+                    # 1.8.0.7: Qt >= 6.8 nennt die Methode availableVoices()
+                    # (locale-gefiltert) bzw. allVoices(), aeltere Qt: voices().
+                    _voices = []
+                    try:
+                        for _loc in _cand.availableLocales():
+                            if str(_loc.name()).startswith("de"):
+                                _cand.setLocale(_loc)
+                                break
+                    except Exception:
+                        pass
+                    _fn = getattr(_cand, "availableVoices", None)
+                    if _fn is None:
+                        _fn = getattr(_cand, "voices", None)
+                    if _fn is not None:
+                        _voices = list(_fn())
+                    if not _voices:
+                        _all = getattr(_cand, "allVoices", None)
+                        if _all is not None:
+                            _voices = list(_all())
                 except Exception as _exc:
                     log_exception("TTS engine " + str(_name), _exc)
                     continue

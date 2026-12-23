@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.8.0.7 (23.12.2026) — TTS-Fix: Qt-6.8-API
+
+- FIX Sprachausgabe fand nie Stimmen: ab Qt 6.8 heißt die Methode voices() nicht mehr so, sondern availableVoices() (locale-gefiltert) bzw. allVoices() — der Engine-Scan rief die alte Methode auf und brach bei jeder Engine mit AttributeError ab (im r3e-coach-error.log sichtbar)
+- Der Scan nutzt jetzt availableVoices() mit Fallback auf voices()/allVoices(), setzt bevorzugt ein deutsches Locale und wählt weiterhin die deutsche Stimme
+
 ## 1.8.0.6 (23.12.2026) — Mikrofon-Auswahl + TTS-Diagnose
 
 - NEU Dropdown „Mikrofon:" im Pitstop-Reiter: Eingabegerät fest wählbar (z. B. VR-Headset statt „Virtual Desktop Audio TTS", das sich als Windows-Standard setzt) — Auswahl wird gespeichert und beim Start wieder angewendet
