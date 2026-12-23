@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.8.0.6 (23.12.2026) — Mikrofon-Auswahl + TTS-Diagnose
+
+- NEU Dropdown „Mikrofon:" im Pitstop-Reiter: Eingabegerät fest wählbar (z. B. VR-Headset statt „Virtual Desktop Audio TTS", das sich als Windows-Standard setzt) — Auswahl wird gespeichert und beim Start wieder angewendet
+- Statuszeile zeigt das gewählte Mikrofon
+- TTS-Engines schreiben jetzt Diagnose in r3e-coach-error.log (verfügbare Engines, Stimmenzahl je Engine, Fehlergrund) — falls die Sprachausgabe stumm bleibt, steht die Ursache im Log
+
 ## 1.8.0.5 (23.12.2026) — Update-Suche im Hintergrund
 
 - NEU Der Coach sucht jetzt alle 30 Minuten im Hintergrund nach Updates — der „Update installieren"-Button erscheint von selbst, ohne die App vorher schließen und neu starten zu müssen
