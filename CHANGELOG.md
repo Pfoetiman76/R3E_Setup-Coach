@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.8.1.3 (24.12.2026) — Fix: gui.py war im Build abgeschnitten (Start-Absturz)
+
+- FIX Seit 1.8.1.0 stuerzte die App direkt nach dem Start ab ("cannot import name 'main_gui' from 'r3e_coach.gui'"): die gui.py im Repository war bei einem frueheren Datei-Upload bei ~64 KB abgeschnitten worden - alles dahinter fehlte (inklusive main_gui), der Build kompilierte die unvollstaendige GUI mit
+- gui.py ist wieder vollstaendig (2034 Zeilen) - damit sind Profil-Datenbank (1.8.1.0), Entry-Umbenennung (1.8.1.1) und mock-Engine-Fix (1.8.1.2) erstmals wirklich in der ausgelieferten App
+- NEU Regressionstest test_gui_source.py: prueft per ast.parse, dass gui.py vollstaendig geparst werden kann und main_gui definiert ist - ein abgeschnittener Upload faellt sofort in den Tests auf
+
 ## 1.8.1.2 (23.12.2026) — Fix: TTS waehlte die stumme mock-Engine
 
 - FIX Die Sprachausgabe blieb stumm, obwohl der Engine-Scan jetzt Stimmen fand: Qts Test-Engine 'mock' meldet immer 2 Fake-Stimmen und wurde als erste Engine mit Stimmen gewaehlt — sie erzeugt aber keinen Ton. Die mock-Engine wird jetzt uebersprungen (im Log vermerkt), es gewinnt sapi oder winrt mit echten Stimmen.
