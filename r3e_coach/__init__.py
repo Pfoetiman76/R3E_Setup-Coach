@@ -1,4 +1,4 @@
-__version__ = "1.8.1.2"
+__version__ = "1.8.1.3"
 
 from .advice import build_advice
 from .logdata import read_log, session_from_log, write_log
