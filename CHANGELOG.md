@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.8.2.0 (25.12.2026) — Fenster frei skalierbar (wie PitBoss)
+
+- NEU Das Fenster ist beliebig in der Groesse veraenderbar (Ecke ziehen), Minimalgroesse 680x460
+- Die zuletzt gewaehlte Fenstergroesse wird in der Config gespeichert (window_width/window_height) und beim naechsten Start wiederhergestellt
+- Inhalt waechst mit dem Fenster: Analysetext, Setup-Tabelle, Pitstop-Gruende, Karte und Speed-Graph fuellen die Flaeche aus
+
 ## 1.8.1.3 (24.12.2026) — Fix: gui.py war im Build abgeschnitten (Start-Absturz)
 
 - FIX Seit 1.8.1.0 stuerzte die App direkt nach dem Start ab ("cannot import name 'main_gui' from 'r3e_coach.gui'"): die gui.py im Repository war bei einem frueheren Datei-Upload bei ~64 KB abgeschnitten worden - alles dahinter fehlte (inklusive main_gui), der Build kompilierte die unvollstaendige GUI mit
