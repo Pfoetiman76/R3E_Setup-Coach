@@ -543,7 +543,17 @@ class CoachGui(QMainWindow):
         self._update_signals.failed.connect(self._on_update_error)
         self.setWindowTitle(
             f"{self.t['title']} {__version__} – AI generated")
+        # 1.8.2.0: Fenster frei skalierbar — die letzte Fenstergroesse
+        # wird in der Config gemerkt und beim Start wiederhergestellt.
+        self.setMinimumSize(680, 460)
         self.resize(880, 640)
+        try:
+            _ww = int(self.config.get("window_width") or 0)
+            _wh = int(self.config.get("window_height") or 0)
+            if _ww >= 680 and _wh >= 460:
+                self.resize(_ww, _wh)
+        except Exception:
+            pass
 
         # 1.5.3.0-Hotfix: MFD-Controller VOR dem Tab-Bau anlegen
         # (der Pitstop-Reiter liest pit_menu_ctrl.keys fuer die Felder)
@@ -845,6 +855,7 @@ class CoachGui(QMainWindow):
         self.pit_reasons = QPlainTextEdit()
         self.pit_reasons.setReadOnly(True)
         grid.addWidget(self.pit_reasons, 5, 0, 1, 2)
+        grid.setRowStretch(5, 1)  # 1.8.2.0: Gruende-Feld wächst mit dem Fenster
         self.pit_mandatory_check = QCheckBox(self.t["pit_mandatory"])
         self.pit_mandatory_check.setChecked(
             bool(self.config.get("pit_mandatory", False)))
@@ -1418,6 +1429,7 @@ class CoachGui(QMainWindow):
         inner = QWidget()
         inner.setLayout(row)
         grid.addWidget(inner, 4, 0, 1, 4)
+        grid.setRowStretch(4, 1)  # 1.8.2.0: Karte/Graph füllen das Fenster
         page = QWidget()
         lay = QVBoxLayout(page)
         lay.addWidget(box)
@@ -1703,6 +1715,17 @@ class CoachGui(QMainWindow):
                 self.log_edit.setText(path)  # neueste Aufzeichnung direkt zum Analysieren
 
     def closeEvent(self, event):
+        # 1.8.2.0: Fenstergroesse fuer den naechsten Start merken
+        try:
+            path = self._config_path or default_config_path()
+            data = load_gui_config(path)[0]
+            from .bridge_config import save_config
+            data["window_width"] = int(self.width())
+            data["window_height"] = int(self.height())
+            save_config(path, data)
+            self._config_path = path
+        except Exception:
+            pass
         self.stop_recording(user_stop=False)
         super().closeEvent(event)
 
